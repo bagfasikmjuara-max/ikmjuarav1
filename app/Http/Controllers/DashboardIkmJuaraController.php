@@ -7,8 +7,13 @@ use App\Models\PetaSebaran;
 use App\Models\Konsultasi;
 use App\Models\UsulanPerubahan;
 use App\Models\PelakuUsaha;
+use App\Models\DatabaseHkiMerek;
+use App\Models\DatabaseHalal;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
+use Carbon\Carbon;
 
 class DashboardIkmJuaraController extends Controller
 {
@@ -388,5 +393,463 @@ class DashboardIkmJuaraController extends Controller
             'count' => $dataFormatted->count(),
             'data' => $dataFormatted
         ]);
+    }
+
+    // HALAMAN CEK FASILITASI HKI MEREK & SERTIFIKAT HALAL
+    public function cekFasilitasi()
+    {
+        $adminWaNumber = env('ADMIN_WA_NUMBER', '085655480223');
+        $adminWaFormatted = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminWaNumber));
+
+        return view('dashboard_cek_fasilitasi', compact('adminWaNumber', 'adminWaFormatted'));
+    }
+
+    // API PENCARIAN FASILITASI HKI MEREK & SERTIFIKAT HALAL (HANYA MENAMPILKAN DATA YANG DICARI)
+    public function apiCekFasilitasi(Request $request)
+    {
+        $type = strtolower(trim($request->query('type', 'hki')));
+        $q = trim($request->query('q', ''));
+
+        if ($q === '' || mb_strlen($q) < 2) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masukkan minimal 2 karakter kata kunci pencarian terlebih dahulu.',
+                'data' => []
+            ]);
+        }
+
+        $likeOp = DB::getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+
+        if ($type === 'halal') {
+            $results = DatabaseHalal::where(function ($query) use ($q, $likeOp) {
+                $query->where('no_daftar', $likeOp, "%{$q}%")
+                    ->orWhere('no_sertifikat', $likeOp, "%{$q}%")
+                    ->orWhere('nama_pu', $likeOp, "%{$q}%")
+                    ->orWhere('merk_dagang', $likeOp, "%{$q}%");
+            })
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get();
+
+            $formatted = $results->map(function ($item) {
+                $sertifikatFile = $this->parseDocumentLink($item->link_sertifikat_halal);
+                $sertifikatFile['proxy_url'] = $sertifikatFile['has_file']
+                    ? route('api.cek-fasilitasi.pdf-proxy', ['type' => 'halal', 'id' => $item->id])
+                    : null;
+
+                return [
+                    'id' => $item->id,
+                    'no_daftar' => $item->no_daftar ?: '-',
+                    'no_sertifikat' => $item->no_sertifikat ?: '-',
+                    'nama_pu' => $item->nama_pu ?: '-',
+                    'merk_dagang' => $item->merk_dagang ?: '-',
+                    'jenis_produk' => $item->jenis_produk ?: '-',
+                    'tanggal_daftar' => $item->formatted_tanggal_daftar ?: '-',
+                    'tanggal_sertifikat' => $item->formatted_tanggal_sertifikat ?: '-',
+                    'status' => $item->status ?: '-',
+                    'nama_fasilitator' => $item->nama_fasilitator ?: '-',
+                    'link_sertifikat_halal' => $sertifikatFile['original_url'],
+                    'sertifikat_file' => $sertifikatFile,
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'type' => 'halal',
+                'count' => $formatted->count(),
+                'data' => $formatted,
+            ]);
+        }
+
+        // Pastikan kolom metadata masa berlaku tersedia (auto-schema guard)
+        $this->ensureHkiValidityColumns();
+
+        // Default: HKI Merek
+        $results = DatabaseHkiMerek::where(function ($query) use ($q, $likeOp) {
+            $query->where('nomor_transaksi', $likeOp, "%{$q}%")
+                ->orWhere('nomor_permohonan', $likeOp, "%{$q}%")
+                ->orWhere('merek', $likeOp, "%{$q}%");
+        })
+        ->orderByDesc('id')
+        ->limit(25)
+        ->get();
+
+        $formatted = $results->map(function ($item) {
+            $tandaDaftarFile = $this->parseDocumentLink($item->link_tanda_daftar);
+            $sertifikatFile = $this->parseDocumentLink($item->link_sertifikat_merek);
+            $sertifikatFile['proxy_url'] = $sertifikatFile['has_file']
+                ? route('api.cek-fasilitasi.pdf-proxy', ['type' => 'hki', 'id' => $item->id])
+                : null;
+
+            return [
+                'id' => $item->id,
+                'nomor_transaksi' => $item->nomor_transaksi ?: '-',
+                'nomor_permohonan' => $item->nomor_permohonan ?: '-',
+                'nomor_pendaftaran' => $item->nomor_pendaftaran ?: null,
+                'tanggal_penerimaan' => $item->tanggal_penerimaan ?: null,
+                'tanggal_berakhir' => $item->tanggal_berakhir ?: null,
+                'masa_berlaku_info' => $this->formatMasaBerlaku($item->tanggal_berakhir),
+                'merek' => $item->merek ?: '-',
+                'kelas' => $item->kelas ?: '-',
+                'tipe_permohonan' => $item->tipe_permohonan ?: '-',
+                'status_permohonan_merek' => $item->status_permohonan_merek ?: '-',
+                'link_tanda_daftar' => $tandaDaftarFile['original_url'],
+                'tanda_daftar_file' => $tandaDaftarFile,
+                'link_sertifikat_merek' => $sertifikatFile['original_url'],
+                'sertifikat_file' => $sertifikatFile,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'type' => 'hki',
+            'count' => $formatted->count(),
+            'data' => $formatted,
+        ]);
+    }
+
+    // PROXY PDF GOOGLE DRIVE AMAN UNTUK PDF.JS VIEWER & PEMBACAAN OTOMATIS
+    public function apiCekFasilitasiPdfProxy(Request $request)
+    {
+        $type = strtolower(trim($request->query('type', 'hki')));
+        $id = (int) $request->query('id', 0);
+
+        if ($id <= 0 || !in_array($type, ['hki', 'halal'], true)) {
+            return response()->json(['error' => 'Parameter tidak valid.'], 400);
+        }
+
+        $record = $type === 'halal'
+            ? DatabaseHalal::find($id)
+            : DatabaseHkiMerek::find($id);
+
+        if (!$record) {
+            return response()->json(['error' => 'Data tidak ditemukan.'], 404);
+        }
+
+        $rawUrl = $type === 'halal' ? $record->link_sertifikat_halal : $record->link_sertifikat_merek;
+        $parsed = $this->parseDocumentLink($rawUrl);
+
+        if (!$parsed['has_file']) {
+            return response()->json(['error' => 'Berkas sertifikat tidak tersedia.'], 404);
+        }
+
+        $cacheDir = storage_path('app/private/cert_cache');
+        if (!is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0755, true);
+        }
+        $cacheFile = $cacheDir . DIRECTORY_SEPARATOR . $type . '_' . $id . '_' . md5($parsed['original_url']) . '.pdf';
+        $maxFileBytes = 15 * 1024 * 1024; // Maksimal 15 MB agar hemat RAM hosting
+
+        // Gunakan cache lokal jika masih ada dan berumur < 7 hari (+ dukungan ETag / 304 Not Modified)
+        if (file_exists($cacheFile) && filesize($cacheFile) > 512 && (time() - filemtime($cacheFile)) < 604800) {
+            $etag = '"' . md5(filemtime($cacheFile) . '-' . filesize($cacheFile)) . '"';
+            if ($request->headers->get('If-None-Match') === $etag) {
+                return response('', 304, [
+                    'ETag' => $etag,
+                    'Cache-Control' => 'public, max-age=86400',
+                ]);
+            }
+
+            return response()->file($cacheFile, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="sertifikat-' . $type . '-' . $id . '.pdf"',
+                'Cache-Control' => 'public, max-age=86400',
+                'ETag' => $etag,
+            ]);
+        }
+
+        // Auto-cleanup berkala (hapus file cache lebih dari 30 hari agar storage hosting tetap lega)
+        if (mt_rand(1, 20) === 1) {
+            foreach (glob($cacheDir . DIRECTORY_SEPARATOR . '*.pdf') ?: [] as $oldFile) {
+                if (is_file($oldFile) && (time() - filemtime($oldFile)) > 2592000) {
+                    @unlink($oldFile);
+                }
+            }
+        }
+
+        $candidateUrls = [];
+        if ($parsed['is_gdrive'] && $parsed['file_id']) {
+            $fid = $parsed['file_id'];
+            $candidateUrls[] = "https://drive.usercontent.google.com/download?id={$fid}&export=download&confirm=t";
+            $candidateUrls[] = "https://drive.google.com/uc?export=download&id={$fid}";
+        } else {
+            $candidateUrls[] = $parsed['download_url'];
+        }
+
+        $pdfBinary = null;
+        foreach ($candidateUrls as $url) {
+            try {
+                $response = Http::timeout(25)
+                    ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; IKMJuara/1.0)'])
+                    ->withOptions(['allow_redirects' => ['max' => 5], 'verify' => false])
+                    ->get($url);
+
+                if ($response->successful()) {
+                    $body = $response->body();
+                    if (strlen($body) > $maxFileBytes) {
+                        return response()->json([
+                            'error' => 'Ukuran file melebihi batas 15 MB untuk pratinjau langsung.',
+                        ], 413);
+                    }
+                    if (str_starts_with($body, '%PDF-')) {
+                        $pdfBinary = $body;
+                        break;
+                    }
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        if (!$pdfBinary) {
+            return response()->json([
+                'error' => 'Berkas bukan PDF langsung atau memerlukan akses Google Drive.',
+            ], 415);
+        }
+
+        @file_put_contents($cacheFile, $pdfBinary);
+        $etag = '"' . md5(strlen($pdfBinary) . '-' . md5($parsed['original_url'])) . '"';
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="sertifikat-' . $type . '-' . $id . '.pdf"',
+            'Cache-Control' => 'public, max-age=86400',
+            'ETag' => $etag,
+        ]);
+    }
+
+    // SIMPAN METADATA MASA BERLAKU HASIL PEMBACAAN OTOMATIS DOKUMEN PDF
+    public function apiCekFasilitasiSaveMetadata(Request $request)
+    {
+        $this->ensureHkiValidityColumns();
+
+        $validated = $request->validate([
+            'id' => 'required|integer|exists:database_hki_mereks,id',
+            'tanggal_berakhir' => 'required|date_format:Y-m-d',
+            'tanggal_penerimaan' => 'nullable|string|max:100',
+            'nomor_pendaftaran' => 'nullable|string|max:100',
+        ]);
+
+        $record = DatabaseHkiMerek::findOrFail($validated['id']);
+        $record->tanggal_berakhir = $validated['tanggal_berakhir'];
+        if (!empty($validated['tanggal_penerimaan'])) {
+            $record->tanggal_penerimaan = trim($validated['tanggal_penerimaan']);
+        }
+        if (!empty($validated['nomor_pendaftaran'])) {
+            $record->nomor_pendaftaran = trim($validated['nomor_pendaftaran']);
+        }
+        $record->save();
+
+        return response()->json([
+            'success' => true,
+            'tanggal_berakhir' => $record->tanggal_berakhir,
+            'tanggal_penerimaan' => $record->tanggal_penerimaan,
+            'nomor_pendaftaran' => $record->nomor_pendaftaran,
+            'masa_berlaku_info' => $this->formatMasaBerlaku($record->tanggal_berakhir),
+        ]);
+    }
+
+    // CADANGAN GEMINI AI VISION UNTUK SERTIFIKAT HASIL SCAN GAMBAR (OPSIONAL JIKA GEMINI_API_KEY TERPASANG)
+    public function apiCekFasilitasiAnalyzeAi(Request $request)
+    {
+        $apiKey = env('GEMINI_API_KEY');
+        if (empty($apiKey)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'GEMINI_API_KEY belum dikonfigurasi untuk pembacaan dokumen hasil scan.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'id' => 'required|integer|exists:database_hki_mereks,id',
+            'image_base64' => 'required|string',
+        ]);
+
+        $cleanBase64 = preg_replace('/^data:image\/\w+;base64,/', '', $validated['image_base64']);
+
+        $prompt = 'Baca gambar Sertifikat Merek DJKI Indonesia ini. Ekstrak 3 informasi dalam format JSON murni tanpa markdown: '
+            . '{"nomor_pendaftaran": "contoh IDM001427255 atau null", '
+            . '"tanggal_penerimaan": "contoh 12 Juli 2025 atau null", '
+            . '"tanggal_berakhir": "format YYYY-MM-DD (tanggal berakhir masa perlindungan 10 tahun, misal 2035-07-12) atau null"}.';
+
+        try {
+            $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}";
+            $response = Http::timeout(25)->post($endpoint, [
+                'contents' => [
+                    [
+                        'parts' => [
+                            ['text' => $prompt],
+                            [
+                                'inline_data' => [
+                                    'mime_type' => 'image/jpeg',
+                                    'data' => $cleanBase64,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                    'temperature' => 0.1,
+                ],
+            ]);
+
+            if (!$response->successful()) {
+                return response()->json(['success' => false, 'message' => 'Gagal menghubungi layanan AI.']);
+            }
+
+            $text = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+            $parsed = json_decode($text, true);
+
+            if (!is_array($parsed) || empty($parsed['tanggal_berakhir']) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $parsed['tanggal_berakhir'])) {
+                return response()->json(['success' => false, 'message' => 'Tanggal masa berlaku tidak terdeteksi oleh AI.']);
+            }
+
+            $this->ensureHkiValidityColumns();
+            $record = DatabaseHkiMerek::findOrFail($validated['id']);
+            $record->tanggal_berakhir = $parsed['tanggal_berakhir'];
+            if (!empty($parsed['tanggal_penerimaan'])) {
+                $record->tanggal_penerimaan = trim($parsed['tanggal_penerimaan']);
+            }
+            if (!empty($parsed['nomor_pendaftaran'])) {
+                $record->nomor_pendaftaran = trim($parsed['nomor_pendaftaran']);
+            }
+            $record->save();
+
+            return response()->json([
+                'success' => true,
+                'source' => 'gemini_ai',
+                'tanggal_berakhir' => $record->tanggal_berakhir,
+                'tanggal_penerimaan' => $record->tanggal_penerimaan,
+                'nomor_pendaftaran' => $record->nomor_pendaftaran,
+                'masa_berlaku_info' => $this->formatMasaBerlaku($record->tanggal_berakhir),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Terjadi kesalahan saat analisis AI.']);
+        }
+    }
+
+    private function ensureHkiValidityColumns(): void
+    {
+        try {
+            if (Schema::hasTable('database_hki_mereks') && !Schema::hasColumn('database_hki_mereks', 'tanggal_berakhir')) {
+                Schema::table('database_hki_mereks', function ($table) {
+                    if (!Schema::hasColumn('database_hki_mereks', 'nomor_pendaftaran')) {
+                        $table->string('nomor_pendaftaran')->nullable();
+                    }
+                    if (!Schema::hasColumn('database_hki_mereks', 'tanggal_penerimaan')) {
+                        $table->string('tanggal_penerimaan')->nullable();
+                    }
+                    if (!Schema::hasColumn('database_hki_mereks', 'tanggal_berakhir')) {
+                        $table->date('tanggal_berakhir')->nullable();
+                    }
+                });
+            }
+        } catch (\Throwable $e) {
+            // Abaikan jika schema tidak bisa diubah runtime
+        }
+    }
+
+    private function formatMasaBerlaku(?string $tanggalBerakhir): ?array
+    {
+        if (empty($tanggalBerakhir)) {
+            return null;
+        }
+
+        try {
+            $expiry = Carbon::parse($tanggalBerakhir)->startOfDay();
+            $today = Carbon::now()->startOfDay();
+
+            $bulanIndo = [
+                1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            ];
+            $formattedDate = $expiry->day . ' ' . $bulanIndo[$expiry->month] . ' ' . $expiry->year;
+
+            if ($expiry->lt($today)) {
+                $diff = $expiry->diff($today);
+                $parts = [];
+                if ($diff->y > 0) $parts[] = $diff->y . ' Tahun';
+                if ($diff->m > 0) $parts[] = $diff->m . ' Bulan';
+                if (empty($parts)) $parts[] = $diff->d . ' Hari';
+
+                return [
+                    'iso_date' => $expiry->format('Y-m-d'),
+                    'formatted_date' => $formattedDate,
+                    'status' => 'Kadaluarsa',
+                    'status_code' => 'expired',
+                    'remaining_text' => 'Berakhir ' . implode(' ', $parts) . ' yang lalu',
+                ];
+            }
+
+            $diff = $today->diff($expiry);
+            $parts = [];
+            if ($diff->y > 0) $parts[] = $diff->y . ' Tahun';
+            if ($diff->m > 0) $parts[] = $diff->m . ' Bulan';
+            if ($diff->y === 0 && $diff->d > 0) $parts[] = $diff->d . ' Hari';
+            if (empty($parts)) $parts[] = 'Hari Ini';
+
+            $isExpiringSoon = $today->diffInDays($expiry) <= 180;
+
+            return [
+                'iso_date' => $expiry->format('Y-m-d'),
+                'formatted_date' => $formattedDate,
+                'status' => $isExpiringSoon ? 'Segera Perpanjang' : 'Aktif',
+                'status_code' => $isExpiringSoon ? 'warning' : 'active',
+                'remaining_text' => 'Sisa ' . implode(' ', $parts),
+            ];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    // Helper: Konversi tautan Google Drive menjadi URL Pratinjau (Embed) & Unduh Langsung
+    private function parseDocumentLink(?string $url): array
+    {
+        $cleanUrl = trim((string) $url);
+        if ($cleanUrl === '' || $cleanUrl === '-' || strtolower($cleanUrl) === 'null') {
+            return [
+                'has_file' => false,
+                'original_url' => null,
+                'is_gdrive' => false,
+                'file_id' => null,
+                'preview_url' => null,
+                'download_url' => null,
+            ];
+        }
+
+        $isGdrive = str_contains($cleanUrl, 'drive.google.com') || str_contains($cleanUrl, 'docs.google.com');
+        $fileId = null;
+
+        if ($isGdrive) {
+            if (preg_match('/\/file\/d\/([a-zA-Z0-9_-]+)/', $cleanUrl, $m)) {
+                $fileId = $m[1];
+            } elseif (preg_match('/\/d\/([a-zA-Z0-9_-]+)/', $cleanUrl, $m)) {
+                $fileId = $m[1];
+            } elseif (preg_match('/[?&]id=([a-zA-Z0-9_-]+)/', $cleanUrl, $m)) {
+                $fileId = $m[1];
+            }
+        }
+
+        if ($isGdrive && $fileId) {
+            return [
+                'has_file' => true,
+                'original_url' => $cleanUrl,
+                'is_gdrive' => true,
+                'file_id' => $fileId,
+                'preview_url' => "https://drive.google.com/file/d/{$fileId}/preview",
+                'download_url' => "https://drive.google.com/uc?export=download&id={$fileId}",
+            ];
+        }
+
+        return [
+            'has_file' => true,
+            'original_url' => $cleanUrl,
+            'is_gdrive' => false,
+            'file_id' => null,
+            'preview_url' => $cleanUrl,
+            'download_url' => $cleanUrl,
+        ];
     }
 }

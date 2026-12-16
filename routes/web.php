@@ -171,7 +171,12 @@ Route::post('/layananmpp/store', [\App\Http\Controllers\LayananMppController::cl
 Route::get('/api/tracking-hki-merek', [\App\Http\Controllers\LayananMppController::class, 'trackingApi'])->name('api.tracking-hki-merek');
 Route::get('/dashboardikmjuara', [DashboardIkmJuaraController::class, 'index'])->name('dashboard.ikm.juara');
 Route::get('/dashboardikmjuara/cekmandiri', [DashboardIkmJuaraController::class, 'cekMandiri'])->name('dashboard.ikm.juara.cekmandiri');
+Route::get('/dashboardikmjuara/cekfasilitasi', [DashboardIkmJuaraController::class, 'cekFasilitasi'])->name('dashboard.ikm.juara.cekfasilitasi');
 Route::get('/api/cek-legalitas-mandiri', [DashboardIkmJuaraController::class, 'apiCekMandiri'])->name('api.cek-legalitas-mandiri');
+Route::get('/api/cek-fasilitasi', [DashboardIkmJuaraController::class, 'apiCekFasilitasi'])->middleware('throttle:60,1')->name('api.cek-fasilitasi');
+Route::get('/api/cek-fasilitasi/pdf-proxy', [DashboardIkmJuaraController::class, 'apiCekFasilitasiPdfProxy'])->middleware('throttle:30,1')->name('api.cek-fasilitasi.pdf-proxy');
+Route::post('/api/cek-fasilitasi/save-metadata', [DashboardIkmJuaraController::class, 'apiCekFasilitasiSaveMetadata'])->middleware('throttle:20,1')->name('api.cek-fasilitasi.save-metadata');
+Route::post('/api/cek-fasilitasi/analyze-ai', [DashboardIkmJuaraController::class, 'apiCekFasilitasiAnalyzeAi'])->middleware('throttle:15,1')->name('api.cek-fasilitasi.analyze-ai');
 Route::get('/api/cari-ikm', [DashboardIkmJuaraController::class, 'cariIkm'])->name('api.cari-ikm');
 Route::get('/api/cari-kbli', function(Request $request) {
     $q = $request->query('q');
