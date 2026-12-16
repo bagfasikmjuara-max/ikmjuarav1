@@ -633,11 +633,11 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2.5" x-show="selectedItem.sertifikat_file.has_file">
-                                <a :href="selectedItem.sertifikat_file.download_url" target="_blank" rel="noopener"
+                                <button type="button" @click="handleProtectedAction('Download Sertifikat', selectedItem.sertifikat_file.download_url)"
                                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 transition-all duration-200 hover:scale-[1.02] active:scale-95">
                                     <i class="bi bi-cloud-arrow-down-fill text-sm"></i>
                                     <span>Download Sertifikat</span>
-                                </a>
+                                </button>
                                 <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
                                     class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
                                     <i class="bi bi-box-arrow-up-right text-indigo-600"></i>
@@ -693,7 +693,7 @@
                                         </button>
                                     </div>
 
-                                    <button type="button" x-show="!useIframeFallback && pdfTotalPages > 0" x-cloak @click="printRenderedPdf()"
+                                    <button type="button" x-show="!useIframeFallback && pdfTotalPages > 0" x-cloak @click="handleProtectedAction('Cetak Sertifikat', null)"
                                         class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-bold transition flex items-center gap-1.5" title="Cetak Sertifikat">
                                         <i class="bi bi-printer-fill"></i>
                                         <span class="hidden sm:inline">Cetak</span>
@@ -703,10 +703,10 @@
                                         <i :class="isPreviewExpanded ? 'bi bi-arrows-collapse' : 'bi bi-arrows-expand'"></i>
                                         <span x-text="isPreviewExpanded ? 'Perkecil' : 'Perbesar'"></span>
                                     </button>
-                                    <a :href="selectedItem.sertifikat_file.download_url" target="_blank" rel="noopener"
+                                    <button type="button" @click="handleProtectedAction('Download Sertifikat', selectedItem.sertifikat_file.download_url)"
                                         class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 shadow-md">
                                         <i class="bi bi-cloud-arrow-down-fill text-sm"></i> Download File
-                                    </a>
+                                    </button>
                                     <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
                                         class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5">
                                         <i class="bi bi-box-arrow-up-right"></i> Layar Penuh
@@ -952,10 +952,10 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap gap-2.5" x-show="selectedItem.sertifikat_file.has_file">
-                            <a :href="selectedItem.sertifikat_file.download_url" target="_blank" rel="noopener"
+                            <button type="button" @click="handleProtectedAction('Download Sertifikat', selectedItem.sertifikat_file.download_url)"
                                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-md shadow-emerald-600/20 hover:scale-[1.02] active:scale-95">
                                 <i class="bi bi-cloud-arrow-down-fill text-sm"></i> Download Sertifikat Halal
-                            </a>
+                            </button>
                             <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
                                 class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
                                 <i class="bi bi-box-arrow-up-right text-emerald-600"></i> Buka Google Drive
@@ -1003,7 +1003,7 @@
                                             <span class="hidden sm:inline">Bawah</span>
                                         </button>
                                     </div>
-                                    <button type="button" x-show="!useIframeFallback && pdfTotalPages > 0" x-cloak @click="printRenderedPdf()"
+                                    <button type="button" x-show="!useIframeFallback && pdfTotalPages > 0" x-cloak @click="handleProtectedAction('Cetak Sertifikat', null)"
                                         class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-bold transition flex items-center gap-1.5" title="Cetak Sertifikat">
                                         <i class="bi bi-printer-fill"></i>
                                         <span class="hidden sm:inline">Cetak</span>
@@ -1013,10 +1013,10 @@
                                         <i :class="isPreviewExpanded ? 'bi bi-arrows-collapse' : 'bi bi-arrows-expand'"></i>
                                         <span x-text="isPreviewExpanded ? 'Perkecil' : 'Perbesar'"></span>
                                     </button>
-                                    <a :href="selectedItem.sertifikat_file.download_url" target="_blank" rel="noopener"
+                                    <button type="button" @click="handleProtectedAction('Download Sertifikat', selectedItem.sertifikat_file.download_url)"
                                         class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 shadow-md">
                                         <i class="bi bi-cloud-arrow-down-fill text-sm"></i> Download File
-                                    </a>
+                                    </button>
                                     <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
                                         class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5">
                                         <i class="bi bi-box-arrow-up-right"></i> Layar Penuh
@@ -1098,6 +1098,87 @@
 
     </main>
 
+    {{-- MODAL SURVEI KEPUASAN LAYANAN (SKL) WAJIB ISI SEBELUM DOWNLOAD / CETAK --}}
+    <div x-show="showSklModal" x-cloak
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
+
+        <div x-show="showSklModal"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 scale-95 translate-y-4"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+            class="bg-white w-full max-w-lg rounded-[28px] shadow-2xl border border-slate-100 overflow-hidden">
+
+            <div class="p-7 sm:p-8 space-y-6">
+                {{-- Header --}}
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900 tracking-tight">Survei Kepuasan</h3>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mt-0.5">IKM JUARA • Disnaker KUKM Kota Madiun</p>
+                    </div>
+                    <button type="button" @click="closeSklModal()" class="text-slate-400 hover:text-slate-600 p-1 transition" title="Batal (tidak mengunduh)">
+                        <i class="bi bi-x-lg text-lg"></i>
+                    </button>
+                </div>
+
+                {{-- Star Rating Selector --}}
+                <div class="text-center space-y-3 py-1">
+                    <p class="text-sm font-extrabold text-slate-800">Seberapa puas Anda terhadap layanan kami?</p>
+
+                    <div class="flex items-center justify-center gap-2 sm:gap-3" @mouseleave="sklHover = 0">
+                        <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
+                            <button type="button"
+                                @mouseenter="sklHover = star"
+                                @click="sklRating = star; sklError = ''"
+                                class="text-4xl sm:text-5xl transition-transform duration-150 hover:scale-110 active:scale-95 focus:outline-none"
+                                :class="(sklHover || sklRating) >= star ? 'text-amber-400 drop-shadow-sm' : 'text-slate-200'">
+                                ★
+                            </button>
+                        </template>
+                    </div>
+
+                    <p class="text-xs font-bold transition-colors"
+                        :class="(sklHover || sklRating) > 0 ? 'text-indigo-600' : 'text-slate-500'"
+                        x-text="getSklRatingLabel(sklHover || sklRating)"></p>
+                </div>
+
+                {{-- Kritik atau Saran --}}
+                <div class="space-y-2">
+                    <label class="block text-xs font-extrabold text-slate-800">Kritik atau saran</label>
+                    <textarea x-model="sklKritik" rows="4"
+                        placeholder="Tuliskan kritik atau saran untuk peningkatan layanan kami..."
+                        class="w-full bg-white border-2 border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 rounded-2xl p-4 text-sm font-medium text-slate-800 outline-none transition resize-none"></textarea>
+                </div>
+
+                {{-- Error message --}}
+                <div x-show="sklError" x-cloak class="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    <span x-text="sklError"></span>
+                </div>
+
+                {{-- Submit Button --}}
+                <div class="space-y-2.5">
+                    <button type="button" @click="submitSkl()" :disabled="isSubmittingSkl"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 px-6 rounded-2xl font-black text-sm shadow-lg shadow-blue-600/25 transition-all duration-200 hover:scale-[1.01] active:scale-95 disabled:opacity-60 flex items-center justify-center gap-2">
+                        <svg x-show="isSubmittingSkl" x-cloak class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span x-text="isSubmittingSkl ? 'Mengirim Penilaian...' : 'Kirim Penilaian'"></span>
+                    </button>
+                    <p class="text-[11px] text-center text-slate-400 font-medium">
+                        Survei ini cukup diisi 1 kali. Setelah dikirim, berkas sertifikat akan otomatis dilanjutkan.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- FOOTER --}}
     <footer class="bg-white border-t border-slate-100 py-6 text-center text-xs text-slate-400 font-semibold relative z-10 mt-12">
         © {{ date('Y') }} IKM JUARA — Dinas Tenaga Kerja, Koperasi Usaha Kecil dan Menengah Kota Madiun
@@ -1158,6 +1239,15 @@
                 isAnalyzingValidity: false,
                 adminWa: '{{ $adminWaFormatted ?? "6285655480223" }}',
                 gasProxyUrl: @json($gasProxyUrl ?? ''),
+
+                // State Modal Survei Kepuasan Layanan (SKL)
+                showSklModal: false,
+                sklRating: 0,
+                sklHover: 0,
+                sklKritik: '',
+                sklError: '',
+                isSubmittingSkl: false,
+                pendingSklAction: null,
 
                 init() {
                     const params = new URLSearchParams(window.location.search);
@@ -1618,6 +1708,117 @@
                         if (token === activeRenderToken) {
                             this.isAnalyzingValidity = false;
                         }
+                    }
+                },
+
+                getSklRatingLabel(val) {
+                    const labels = {
+                        1: 'Sangat Tidak Puas',
+                        2: 'Tidak Puas',
+                        3: 'Cukup Puas',
+                        4: 'Puas',
+                        5: 'Sangat Puas',
+                    };
+                    return labels[val] || 'Silakan pilih tingkat kepuasan';
+                },
+
+                hasSubmittedSklRecently() {
+                    try {
+                        const ts = parseInt(localStorage.getItem('ikmjuara_skl_submitted_at') || '0', 10);
+                        if (!ts) return false;
+                        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+                        return (Date.now() - ts) < thirtyDaysMs;
+                    } catch (e) {
+                        return false;
+                    }
+                },
+
+                handleProtectedAction(actionType, downloadUrl) {
+                    if (this.hasSubmittedSklRecently()) {
+                        this.executePendingAction({ actionType, downloadUrl });
+                        return;
+                    }
+                    this.pendingSklAction = { actionType, downloadUrl };
+                    this.sklRating = 0;
+                    this.sklHover = 0;
+                    this.sklKritik = '';
+                    this.sklError = '';
+                    this.showSklModal = true;
+                },
+
+                closeSklModal() {
+                    this.showSklModal = false;
+                    this.pendingSklAction = null;
+                },
+
+                executePendingAction(action) {
+                    if (!action) return;
+                    if (action.actionType === 'Cetak Sertifikat') {
+                        this.printRenderedPdf();
+                    } else if (action.downloadUrl) {
+                        window.open(action.downloadUrl, '_blank', 'noopener');
+                    }
+                },
+
+                async submitSkl() {
+                    if (!this.sklRating || this.sklRating < 1 || this.sklRating > 5) {
+                        this.sklError = 'Silakan pilih bintang tingkat kepuasan terlebih dahulu (1–5).';
+                        return;
+                    }
+
+                    this.isSubmittingSkl = true;
+                    this.sklError = '';
+
+                    const layanan = this.activeTab === 'halal'
+                        ? 'Cek Fasilitasi Sertifikat Halal'
+                        : 'Cek Fasilitasi HKI Merek';
+
+                    const ref = this.activeTab === 'halal'
+                        ? `${this.selectedItem?.nama_pu || '-'} (${this.selectedItem?.no_sertifikat || '-'})`
+                        : `${this.selectedItem?.merek || '-'} (${this.selectedItem?.nomor_pendaftaran || this.selectedItem?.nomor_permohonan || '-'})`;
+
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+                    try {
+                        const resp = await fetch(`{{ route('api.skl.store') }}`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                            },
+                            body: JSON.stringify({
+                                rating: this.sklRating,
+                                kritik_saran: this.sklKritik.trim(),
+                                layanan: layanan,
+                                referensi: ref,
+                                aksi: this.pendingSklAction?.actionType || 'Download Sertifikat',
+                            }),
+                        });
+
+                        const json = await resp.json();
+                        if (!resp.ok || !json.success) {
+                            this.sklError = json.message || 'Gagal menyimpan penilaian. Silakan coba lagi.';
+                            return;
+                        }
+
+                        try {
+                            localStorage.setItem('ikmjuara_skl_submitted_at', String(Date.now()));
+                        } catch (e) {}
+
+                        const actionToRun = this.pendingSklAction;
+                        this.showSklModal = false;
+                        this.pendingSklAction = null;
+
+                        this.copiedText = 'Terima kasih atas penilaian Anda!';
+                        clearTimeout(this.copyTimer);
+                        this.copyTimer = setTimeout(() => { this.copiedText = ''; }, 3000);
+
+                        this.executePendingAction(actionToRun);
+                    } catch (err) {
+                        this.sklError = 'Terjadi gangguan jaringan. Silakan coba lagi.';
+                    } finally {
+                        this.isSubmittingSkl = false;
                     }
                 },
 

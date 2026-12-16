@@ -177,6 +177,7 @@ Route::get('/api/cek-fasilitasi', [DashboardIkmJuaraController::class, 'apiCekFa
 Route::get('/api/cek-fasilitasi/pdf-proxy', [DashboardIkmJuaraController::class, 'apiCekFasilitasiPdfProxy'])->middleware('throttle:30,1')->name('api.cek-fasilitasi.pdf-proxy');
 Route::post('/api/cek-fasilitasi/save-metadata', [DashboardIkmJuaraController::class, 'apiCekFasilitasiSaveMetadata'])->middleware('throttle:20,1')->name('api.cek-fasilitasi.save-metadata');
 Route::post('/api/cek-fasilitasi/analyze-ai', [DashboardIkmJuaraController::class, 'apiCekFasilitasiAnalyzeAi'])->middleware('throttle:15,1')->name('api.cek-fasilitasi.analyze-ai');
+Route::post('/api/skl/store', [\App\Http\Controllers\SklController::class, 'store'])->middleware('throttle:20,1')->name('api.skl.store');
 Route::get('/api/cari-ikm', [DashboardIkmJuaraController::class, 'cariIkm'])->name('api.cari-ikm');
 Route::get('/api/cari-kbli', function(Request $request) {
     $q = $request->query('q');
@@ -477,6 +478,11 @@ Route::middleware(['dukungan'])->prefix('dukungan')->name('dukungan.')->group(fu
     Route::get('/daftarpeserta/find-ikm', [App\Http\Controllers\Dukungan\DukunganController::class, 'daftarPesertaFindIkm'])->name('daftarpeserta.find-ikm');
     Route::match(['delete', 'post'], '/daftarpeserta/destroy/{id}', [App\Http\Controllers\Dukungan\DukunganController::class, 'daftarPesertaDestroy'])->name('daftarpeserta.destroy');
     Route::get('/daftarpeserta/export-kegiatan', [App\Http\Controllers\Dukungan\DukunganController::class, 'daftarPesertaExportKegiatan'])->name('daftarpeserta.export-kegiatan');
+
+    // SURVEI KEPUASAN LAYANAN (SKL) DUKUNGAN
+    Route::get('/skl', [\App\Http\Controllers\SklController::class, 'adminIndex'])->name('skl.index');
+    Route::get('/skl/export', [\App\Http\Controllers\SklController::class, 'export'])->name('skl.export');
+    Route::delete('/skl/{id}', [\App\Http\Controllers\SklController::class, 'destroy'])->name('skl.destroy');
 });
 
 // FALLBACK 404 ROUTE
