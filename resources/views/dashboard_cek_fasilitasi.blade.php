@@ -1274,7 +1274,20 @@
                     }
 
                     try {
-                        const loadingTask = window.pdfjsLib.getDocument({ url: proxyUrl });
+                        // Fetch PDF dengan batas waktu cepat (7 detik) agar tidak pernah menunggu lama di jaringan lambat/hosting
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 7000);
+                        const resp = await fetch(proxyUrl, { signal: controller.signal });
+                        clearTimeout(timeoutId);
+
+                        if (!resp.ok || !(resp.headers.get('content-type') || '').includes('pdf')) {
+                            throw new Error('Proxy bukan PDF');
+                        }
+
+                        const arrayBuffer = await resp.arrayBuffer();
+                        if (token !== activeRenderToken) return;
+
+                        const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
                         const pdf = await loadingTask.promise;
 
                         if (token !== activeRenderToken) return;

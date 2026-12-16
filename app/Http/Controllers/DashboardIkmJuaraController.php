@@ -570,18 +570,31 @@ class DashboardIkmJuaraController extends Controller
         $candidateUrls = [];
         if ($parsed['is_gdrive'] && $parsed['file_id']) {
             $fid = $parsed['file_id'];
-            $candidateUrls[] = "https://drive.usercontent.google.com/download?id={$fid}&export=download&confirm=t";
             $candidateUrls[] = "https://drive.google.com/uc?export=download&id={$fid}";
+            $candidateUrls[] = "https://drive.usercontent.google.com/download?id={$fid}&export=download&confirm=t";
         } else {
             $candidateUrls[] = $parsed['download_url'];
         }
 
         $pdfBinary = null;
+        $curlOptions = [];
+        if (defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
+            $curlOptions[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+        }
+
         foreach ($candidateUrls as $url) {
             try {
-                $response = Http::timeout(25)
-                    ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; IKMJuara/1.0)'])
-                    ->withOptions(['allow_redirects' => ['max' => 5], 'verify' => false])
+                $response = Http::connectTimeout(4)
+                    ->timeout(8)
+                    ->withHeaders([
+                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                        'Accept' => 'application/pdf,application/octet-stream,*/*;q=0.8',
+                    ])
+                    ->withOptions([
+                        'allow_redirects' => ['max' => 5],
+                        'verify' => false,
+                        'curl' => $curlOptions,
+                    ])
                     ->get($url);
 
                 if ($response->successful()) {
@@ -591,7 +604,7 @@ class DashboardIkmJuaraController extends Controller
                             'error' => 'Ukuran file melebihi batas 15 MB untuk pratinjau langsung.',
                         ], 413);
                     }
-                    if (str_starts_with($body, '%PDF-')) {
+                    if (str_contains(substr($body, 0, 1024), '%PDF-')) {
                         $pdfBinary = $body;
                         break;
                     }
