@@ -199,7 +199,7 @@
                     <h2 class="text-lg lg:text-xl font-black text-slate-800 uppercase tracking-tight"
                         x-text="activeTab === 'hki' ? 'Telusuri Data Fasilitasi HKI Merek' : 'Telusuri Data Fasilitasi Sertifikat Halal'"></h2>
                     <p class="text-slate-500 text-xs font-medium mt-0.5" x-show="activeTab === 'hki'">
-                        Masukkan <b class="text-slate-700">Nomor Transaksi</b>, <b class="text-slate-700">Nomor Permohonan</b>, atau <b class="text-slate-700">Nama Merek</b> lalu klik <b class="text-indigo-600">Cari</b>.
+                        Masukkan <b class="text-slate-700">Nomor Pendaftaran (IDM)</b>, <b class="text-slate-700">Nomor Permohonan (DID/JID)</b>, <b class="text-slate-700">Nomor Transaksi</b>, atau <b class="text-slate-700">Nama Merek</b> lalu klik <b class="text-indigo-600">Cari</b>.
                     </p>
                     <p class="text-slate-500 text-xs font-medium mt-0.5" x-show="activeTab === 'halal'" x-cloak>
                         Masukkan <b class="text-slate-700">Nomor Daftar</b>, <b class="text-slate-700">Nomor Sertifikat</b>, <b class="text-slate-700">Nama Pelaku Usaha</b>, atau <b class="text-slate-700">Merek Dagang</b> lalu klik <b class="text-emerald-600">Cari</b>.
@@ -214,7 +214,7 @@
             <form @submit.prevent="doSearch()" class="flex flex-col sm:flex-row gap-3">
                 <div class="relative flex-grow">
                     <input type="text" x-model="searchQuery"
-                        :placeholder="activeTab === 'hki' ? 'Contoh: IPT2025..., JID2025..., atau Nama Merek Anda...' : 'Contoh: Nomor Daftar, ID35..., Nama Usaha, atau Merek Dagang...'"
+                        :placeholder="activeTab === 'hki' ? 'Contoh: IDM001..., DID2026..., IPT2025..., atau Nama Merek Anda...' : 'Contoh: Nomor Daftar, ID35..., Nama Usaha, atau Merek Dagang...'"
                         :class="activeTab === 'hki' ? 'focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10' : 'focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10'"
                         class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl pl-12 pr-11 py-4 text-sm font-bold text-slate-800 outline-none transition duration-200">
                     <div class="absolute left-4 top-4 text-lg"
@@ -402,9 +402,9 @@
                             </div>
                             <div>
                                 <div class="text-xs font-black text-indigo-900 uppercase tracking-wide flex items-center gap-1.5">
-                                    <i class="bi bi-stars text-indigo-600"></i> Membaca Masa Berlaku Sertifikat Otomatis...
+                                    <i class="bi bi-stars text-indigo-600"></i> Membaca Nomor IDM &amp; Masa Berlaku Otomatis...
                                 </div>
-                                <p class="text-[11px] text-slate-600 mt-0.5">Sistem sedang mengekstrak tanggal masa perlindungan 10 tahun dari dokumen Sertifikat Merek Anda.</p>
+                                <p class="text-[11px] text-slate-600 mt-0.5">Sistem sedang mengekstrak Nomor Pendaftaran resmi (IDM) dan masa perlindungan 10 tahun dari dokumen Sertifikat Merek Anda.</p>
                             </div>
                         </div>
 
@@ -441,9 +441,6 @@
                                         <span x-show="selectedItem.tanggal_penerimaan">
                                             <i class="bi bi-calendar-event text-indigo-500 me-1"></i>Tanggal Penerimaan: <b class="text-slate-700" x-text="selectedItem.tanggal_penerimaan"></b>
                                         </span>
-                                        <span x-show="selectedItem.nomor_pendaftaran">
-                                            <i class="bi bi-upc-scan text-indigo-500 me-1"></i>No. Pendaftaran: <b class="font-mono text-slate-700" x-text="selectedItem.nomor_pendaftaran"></b>
-                                        </span>
                                     </div>
                                 </div>
                             </div>
@@ -463,6 +460,46 @@
                                     :href="getRenewalWhatsAppUrl()" target="_blank" rel="noopener"
                                     class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition">
                                     <i class="bi bi-whatsapp"></i> Konsultasi Perpanjangan
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- PROMINENT NOMOR PENDAFTARAN RESMI (IDM) CARD - DIAKUI DI PDKI --}}
+                        <div x-show="!isAnalyzingValidity && selectedItem.nomor_pendaftaran" x-cloak x-transition
+                            class="mt-4 p-5 lg:p-6 rounded-3xl bg-gradient-to-r from-indigo-50 via-blue-50/70 to-white border-2 border-indigo-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="flex items-start gap-4">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-indigo-600/20">
+                                    <i class="bi bi-patch-check-fill"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-700">Nomor Pendaftaran Resmi Merek (IDM)</span>
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                            <i class="bi bi-shield-fill-check"></i> Diakui di PDKI DJKI
+                                        </span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2.5">
+                                        <span class="text-xl lg:text-2xl font-mono font-black text-slate-900 tracking-wide break-all"
+                                            x-text="selectedItem.nomor_pendaftaran"></span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-600 font-medium mt-1.5 leading-relaxed max-w-2xl">
+                                        <i class="bi bi-info-circle-fill text-indigo-500 me-1"></i>
+                                        Nomor berawalan <b class="text-indigo-700">IDM</b> ini adalah <b>nomor pendaftaran resmi merek yang sudah terbit sertifikatnya</b> dan diakui secara hukum pada <b>Pangkalan Data Kekayaan Intelektual (PDKI)</b> DJKI (berbeda dengan nomor permohonan awal DID/JID).
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2.5 self-start lg:self-center shrink-0">
+                                <button type="button" @click="copyValue(selectedItem.nomor_pendaftaran, 'Nomor Pendaftaran Resmi (IDM) berhasil disalin!')"
+                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/25 transition-all duration-200 hover:scale-[1.02] active:scale-95">
+                                    <i class="bi bi-clipboard-check-fill text-sm"></i>
+                                    <span>Salin Nomor IDM</span>
+                                </button>
+                                <a :href="'https://pdki-indonesia.dgip.go.id/search?type=trademark&keyword=' + encodeURIComponent(selectedItem.nomor_pendaftaran)"
+                                    target="_blank" rel="noopener"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition">
+                                    <i class="bi bi-box-arrow-up-right text-indigo-600"></i>
+                                    <span>Cek di PDKI</span>
                                 </a>
                             </div>
                         </div>
@@ -492,8 +529,9 @@
                                     <i class="bi bi-hash"></i>
                                 </div>
                                 <div class="min-w-0">
-                                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Nomor Permohonan</span>
+                                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Nomor Permohonan (Agenda)</span>
                                     <span class="text-sm font-mono font-black text-slate-800 mt-0.5 block break-all" x-text="selectedItem.nomor_permohonan"></span>
+                                    <span class="text-[10px] text-slate-400 font-medium block mt-0.5">Nomor pengajuan awal (DID/JID)</span>
                                 </div>
                             </div>
                             <button type="button" x-show="selectedItem.nomor_permohonan !== '-'" @click="copyValue(selectedItem.nomor_permohonan, 'Nomor Permohonan disalin!')"
@@ -1319,7 +1357,7 @@
                     }
 
                     const token = ++activeRenderToken;
-                    const needsValidityCheck = this.activeTab === 'hki' && !item.masa_berlaku_info;
+                    const needsValidityCheck = this.activeTab === 'hki' && (!item.masa_berlaku_info || !item.nomor_pendaftaran);
 
                     try {
                         const pdfBytes = await this.fetchPdfBinary(item);
@@ -1493,14 +1531,15 @@
                         let tanggalPenerimaan = null;
                         let tanggalBerakhirIso = null;
 
-                        // 1. Cari Nomor Pendaftaran (contoh: IDM001427255)
-                        const regMatch = normalized.match(/Nomor\s+Pendaftaran\s*[:\-]?\s*([A-Z]{2,5}[0-9]{5,})/i);
-                        if (regMatch) {
-                            nomorPendaftaran = regMatch[1].trim();
+                        // 1. Cari Nomor Pendaftaran Resmi berawalan IDM (tepat 9 digit sesuai standar DJKI, cegah tercampur kode INID 151)
+                        const idmExactMatch = normalized.match(/(IDM\s*\d{9})/i) || normalized.match(/\b(IDM\d{6,9})\b/i);
+                        if (idmExactMatch) {
+                            nomorPendaftaran = idmExactMatch[1].replace(/\s+/g, '').toUpperCase();
                         }
 
-                        // 2. Cari Tanggal Penerimaan (contoh: 12 Juli 2025)
-                        const acceptMatch = normalized.match(/Tanggal\s+Penerimaan\s*[:\-]?\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/i);
+                        // 2. Cari Tanggal Penerimaan (mendukung layout 2 kolom DJKI)
+                        const acceptMatch = normalized.match(/Tanggal\s+Penerimaan\s*[:\-]?\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/i)
+                            || normalized.match(/Etiket\s+Merek\s*[:\-]?\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/i);
                         if (acceptMatch) {
                             tanggalPenerimaan = `${acceptMatch[1]} ${acceptMatch[2]} ${acceptMatch[3]}`;
                         }
@@ -1509,6 +1548,12 @@
                         const expiryMatch = normalized.match(/(?:sampai\s+dengan\s+tanggal|berlaku\s+sampai\s+dengan|hingga\s+tanggal)\s*[:\-]?\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/i);
                         if (expiryMatch) {
                             tanggalBerakhirIso = parseIndoDateToIso(expiryMatch[1], expiryMatch[2], expiryMatch[3]);
+                            if (!tanggalPenerimaan) {
+                                const expYear = parseInt(expiryMatch[3], 10);
+                                if (expYear > 2000) {
+                                    tanggalPenerimaan = `${expiryMatch[1]} ${expiryMatch[2]} ${expYear - 10}`;
+                                }
+                            }
                         }
 
                         // 4. Fallback UU Merek No. 20/2016 Pasal 35: +10 tahun dari Tanggal Penerimaan
@@ -1522,7 +1567,7 @@
 
                         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-                        if (tanggalBerakhirIso) {
+                        if (tanggalBerakhirIso || nomorPendaftaran) {
                             const res = await fetch(`{{ route('api.cek-fasilitasi.save-metadata') }}`, {
                                 method: 'POST',
                                 headers: {

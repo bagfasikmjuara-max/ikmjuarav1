@@ -469,6 +469,7 @@ class DashboardIkmJuaraController extends Controller
         $results = DatabaseHkiMerek::where(function ($query) use ($q, $likeOp) {
             $query->where('nomor_transaksi', $likeOp, "%{$q}%")
                 ->orWhere('nomor_permohonan', $likeOp, "%{$q}%")
+                ->orWhere('nomor_pendaftaran', $likeOp, "%{$q}%")
                 ->orWhere('merek', $likeOp, "%{$q}%");
         })
         ->orderByDesc('id')
@@ -682,18 +683,24 @@ class DashboardIkmJuaraController extends Controller
 
         $validated = $request->validate([
             'id' => 'required|integer|exists:database_hki_mereks,id',
-            'tanggal_berakhir' => 'required|date_format:Y-m-d',
+            'tanggal_berakhir' => 'nullable|date_format:Y-m-d',
             'tanggal_penerimaan' => 'nullable|string|max:100',
             'nomor_pendaftaran' => 'nullable|string|max:100',
         ]);
 
+        if (empty($validated['tanggal_berakhir']) && empty($validated['nomor_pendaftaran'])) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada metadata yang disimpan.'], 422);
+        }
+
         $record = DatabaseHkiMerek::findOrFail($validated['id']);
-        $record->tanggal_berakhir = $validated['tanggal_berakhir'];
+        if (!empty($validated['tanggal_berakhir'])) {
+            $record->tanggal_berakhir = $validated['tanggal_berakhir'];
+        }
         if (!empty($validated['tanggal_penerimaan'])) {
             $record->tanggal_penerimaan = trim($validated['tanggal_penerimaan']);
         }
         if (!empty($validated['nomor_pendaftaran'])) {
-            $record->nomor_pendaftaran = trim($validated['nomor_pendaftaran']);
+            $record->nomor_pendaftaran = strtoupper(preg_replace('/\s+/', '', trim($validated['nomor_pendaftaran'])));
         }
         $record->save();
 
