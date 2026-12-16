@@ -395,13 +395,14 @@ class DashboardIkmJuaraController extends Controller
         ]);
     }
 
-    // HALAMAN CEK FASILITASI HKI MEREK & SERTIFIKAT HALAL
+    // HALAMAN CEK FASILITASI HKI MEREK & SERTIFIKAT HALAL (PUBLIK)
     public function cekFasilitasi()
     {
         $adminWaNumber = env('ADMIN_WA_NUMBER', '085655480223');
         $adminWaFormatted = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminWaNumber));
+        $gasProxyUrl = trim((string) env('GDRIVE_GAS_PROXY_URL', ''));
 
-        return view('dashboard_cek_fasilitasi', compact('adminWaNumber', 'adminWaFormatted'));
+        return view('dashboard_cek_fasilitasi', compact('adminWaNumber', 'adminWaFormatted', 'gasProxyUrl'));
     }
 
     // API PENCARIAN FASILITASI HKI MEREK & SERTIFIKAT HALAL (HANYA MENAMPILKAN DATA YANG DICARI)

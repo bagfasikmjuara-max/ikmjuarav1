@@ -959,6 +959,15 @@ class DukunganController extends Controller
             $validated['tanggal_sertifikat'] = $this->cleanImportDate($validated['tanggal_sertifikat']);
         }
 
+        // Jika tautan sertifikat merek diganti oleh admin, reset metadata masa berlaku agar terbaca ulang dari PDF baru
+        $oldCertLink = trim((string) ($item->link_sertifikat_merek ?? ''));
+        $newCertLink = trim((string) ($validated['link_sertifikat_merek'] ?? ''));
+        if ($oldCertLink !== $newCertLink) {
+            $validated['tanggal_berakhir'] = null;
+            $validated['tanggal_penerimaan'] = null;
+            $validated['nomor_pendaftaran'] = null;
+        }
+
         $item->update($validated);
 
         return redirect()->route('dukungan.legalitas.database', ['tab' => 'hki'])->with('success', 'Data Database HKI Merek "' . $item->merek . '" berhasil diperbarui!');

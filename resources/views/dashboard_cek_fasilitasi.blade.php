@@ -1119,6 +1119,7 @@
                 pdfScale: 1.15,
                 isAnalyzingValidity: false,
                 adminWa: '{{ $adminWaFormatted ?? "6285655480223" }}',
+                gasProxyUrl: @json($gasProxyUrl ?? ''),
 
                 init() {
                     const params = new URLSearchParams(window.location.search);
@@ -1257,13 +1258,63 @@
                     await this.renderAllPages(activeRenderToken);
                 },
 
-                async loadPdfDocument(item) {
+                base64ToUint8Array(base64) {
+                    const binaryStr = atob(base64);
+                    const len = binaryStr.length;
+                    const bytes = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) {
+                        bytes[i] = binaryStr.charCodeAt(i);
+                    }
+                    return bytes;
+                },
+
+                async fetchPdfBinary(item) {
+                    const fileId = item?.sertifikat_file?.file_id;
                     const proxyUrl = item?.sertifikat_file?.proxy_url;
+
+                    // Jalur 1 (Prioritas): Google Apps Script Web App milik dinas (langsung dari server Google, bebas timeout hosting!)
+                    if (this.gasProxyUrl && fileId) {
+                        try {
+                            const sep = this.gasProxyUrl.includes('?') ? '&' : '?';
+                            const gasUrl = `${this.gasProxyUrl}${sep}id=${encodeURIComponent(fileId)}`;
+                            const controller = new AbortController();
+                            const timeoutId = setTimeout(() => controller.abort(), 14000);
+                            // Simple GET tanpa custom header agar bebas CORS preflight
+                            const resp = await fetch(gasUrl, { signal: controller.signal, redirect: 'follow' });
+                            clearTimeout(timeoutId);
+
+                            if (resp.ok) {
+                                const json = await resp.json();
+                                if (json && json.ok && json.base64) {
+                                    return this.base64ToUint8Array(json.base64);
+                                }
+                            }
+                        } catch (e) {
+                            // Lanjut coba jalur fallback di bawah
+                        }
+                    }
+
+                    // Jalur 2 (Fallback): Proxy server Laravel lokal/hosting
+                    if (proxyUrl) {
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 4000);
+                        const resp = await fetch(proxyUrl, { signal: controller.signal });
+                        clearTimeout(timeoutId);
+
+                        if (resp.ok && (resp.headers.get('content-type') || '').includes('pdf')) {
+                            return new Uint8Array(await resp.arrayBuffer());
+                        }
+                    }
+
+                    return null;
+                },
+
+                async loadPdfDocument(item) {
                     // Tampilkan pratinjau Google Drive secara INSTAN (0 detik tunggu)
                     this.useIframeFallback = true;
                     this.isLoadingPdf = false;
 
-                    if (!proxyUrl || !window.pdfjsLib) {
+                    if (!window.pdfjsLib || !item?.sertifikat_file?.has_file) {
                         return;
                     }
 
@@ -1271,25 +1322,17 @@
                     const needsValidityCheck = this.activeTab === 'hki' && !item.masa_berlaku_info;
 
                     try {
-                        // Coba ambil PDF dari proxy secara diam-diam di latar belakang (maks 4 detik)
-                        const controller = new AbortController();
-                        const timeoutId = setTimeout(() => controller.abort(), 4000);
-                        const resp = await fetch(proxyUrl, { signal: controller.signal });
-                        clearTimeout(timeoutId);
-
-                        if (!resp.ok || !(resp.headers.get('content-type') || '').includes('pdf')) {
+                        const pdfBytes = await this.fetchPdfBinary(item);
+                        if (!pdfBytes || token !== activeRenderToken) {
                             return; // Tetap di pratinjau Google Drive instan tanpa gangguan
                         }
 
-                        const arrayBuffer = await resp.arrayBuffer();
-                        if (token !== activeRenderToken) return;
-
-                        const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
+                        const loadingTask = window.pdfjsLib.getDocument({ data: pdfBytes });
                         const pdf = await loadingTask.promise;
 
                         if (token !== activeRenderToken) return;
 
-                        // Proxy berhasil -> upgrade mulus ke PDF.js Viewer (Zoom, Cetak, Gulir Atas/Bawah)
+                        // PDF siap -> upgrade mulus ke PDF.js Viewer (Zoom, Cetak, Gulir Atas/Bawah)
                         currentPdfDoc = pdf;
                         this.pdfTotalPages = pdf.numPages;
                         this.useIframeFallback = false;
