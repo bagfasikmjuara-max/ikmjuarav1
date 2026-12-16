@@ -577,6 +577,7 @@ class DashboardIkmJuaraController extends Controller
         }
 
         $pdfBinary = null;
+        $attempts = [];
         $curlOptions = [];
         if (defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
             $curlOptions[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
@@ -584,21 +585,26 @@ class DashboardIkmJuaraController extends Controller
 
         foreach ($candidateUrls as $url) {
             try {
-                $response = Http::connectTimeout(4)
-                    ->timeout(8)
+                $cookieJar = new \GuzzleHttp\Cookie\CookieJar();
+                $response = Http::connectTimeout(5)
+                    ->timeout(15)
                     ->withHeaders([
                         'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                         'Accept' => 'application/pdf,application/octet-stream,*/*;q=0.8',
                     ])
                     ->withOptions([
-                        'allow_redirects' => ['max' => 5],
+                        'allow_redirects' => ['max' => 8],
+                        'cookies' => $cookieJar,
                         'verify' => false,
                         'curl' => $curlOptions,
                     ])
                     ->get($url);
 
+                $status = $response->status();
+                $ct = $response->header('Content-Type') ?: '';
+                $body = $response->body();
+
                 if ($response->successful()) {
-                    $body = $response->body();
                     if (strlen($body) > $maxFileBytes) {
                         return response()->json([
                             'error' => 'Ukuran file melebihi batas 15 MB untuk pratinjau langsung.',
@@ -608,8 +614,44 @@ class DashboardIkmJuaraController extends Controller
                         $pdfBinary = $body;
                         break;
                     }
+
+                    // Tangani halaman konfirmasi unduhan Google Drive (confirm + uuid)
+                    if (str_contains($ct, 'text/html') && preg_match('/name="confirm" value="([^"]+)"/', $body, $cm)) {
+                        $confirmVal = $cm[1];
+                        $uuidVal = preg_match('/name="uuid" value="([^"]+)"/', $body, $um) ? $um[1] : null;
+                        $confirmUrl = "https://drive.usercontent.google.com/download?id={$parsed['file_id']}&export=download&confirm={$confirmVal}" . ($uuidVal ? "&uuid={$uuidVal}" : '');
+
+                        $confirmResp = Http::connectTimeout(5)
+                            ->timeout(15)
+                            ->withHeaders([
+                                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                            ])
+                            ->withOptions([
+                                'allow_redirects' => ['max' => 8],
+                                'cookies' => $cookieJar,
+                                'verify' => false,
+                                'curl' => $curlOptions,
+                            ])
+                            ->get($confirmUrl);
+
+                        if ($confirmResp->successful() && str_contains(substr($confirmResp->body(), 0, 1024), '%PDF-')) {
+                            $pdfBinary = $confirmResp->body();
+                            break;
+                        }
+                    }
                 }
+
+                $attempts[] = [
+                    'host' => parse_url($url, PHP_URL_HOST),
+                    'status' => $status,
+                    'content_type' => $ct,
+                    'bytes' => strlen($body),
+                ];
             } catch (\Throwable $e) {
+                $attempts[] = [
+                    'host' => parse_url($url, PHP_URL_HOST),
+                    'error' => $e->getMessage(),
+                ];
                 continue;
             }
         }
@@ -617,6 +659,7 @@ class DashboardIkmJuaraController extends Controller
         if (!$pdfBinary) {
             return response()->json([
                 'error' => 'Berkas bukan PDF langsung atau memerlukan akses Google Drive.',
+                'attempts' => $attempts,
             ], 415);
         }
 
