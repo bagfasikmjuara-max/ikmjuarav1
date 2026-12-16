@@ -1111,10 +1111,10 @@
                 copiedText: '',
                 copyTimer: null,
 
-                // PDF.js & Auto-Validity state
+                // PDF.js & Auto-Validity state (default tampilkan iframe instan 0 detik, upgrade otomatis ke PDF.js jika proxy tersedia)
                 isLoadingPdf: false,
                 isRenderingMorePages: false,
-                useIframeFallback: false,
+                useIframeFallback: true,
                 pdfTotalPages: 0,
                 pdfScale: 1.15,
                 isAnalyzingValidity: false,
@@ -1170,7 +1170,7 @@
                     currentPdfDoc = null;
                     this.isLoadingPdf = false;
                     this.isRenderingMorePages = false;
-                    this.useIframeFallback = false;
+                    this.useIframeFallback = true;
                     this.pdfTotalPages = 0;
                     this.pdfScale = 1.15;
                     this.isAnalyzingValidity = false;
@@ -1259,29 +1259,26 @@
 
                 async loadPdfDocument(item) {
                     const proxyUrl = item?.sertifikat_file?.proxy_url;
+                    // Tampilkan pratinjau Google Drive secara INSTAN (0 detik tunggu)
+                    this.useIframeFallback = true;
+                    this.isLoadingPdf = false;
+
                     if (!proxyUrl || !window.pdfjsLib) {
-                        this.useIframeFallback = true;
                         return;
                     }
 
                     const token = ++activeRenderToken;
-                    this.isLoadingPdf = true;
-                    this.useIframeFallback = false;
-
                     const needsValidityCheck = this.activeTab === 'hki' && !item.masa_berlaku_info;
-                    if (needsValidityCheck) {
-                        this.isAnalyzingValidity = true;
-                    }
 
                     try {
-                        // Fetch PDF dengan batas waktu cepat (7 detik) agar tidak pernah menunggu lama di jaringan lambat/hosting
+                        // Coba ambil PDF dari proxy secara diam-diam di latar belakang (maks 4 detik)
                         const controller = new AbortController();
-                        const timeoutId = setTimeout(() => controller.abort(), 7000);
+                        const timeoutId = setTimeout(() => controller.abort(), 4000);
                         const resp = await fetch(proxyUrl, { signal: controller.signal });
                         clearTimeout(timeoutId);
 
                         if (!resp.ok || !(resp.headers.get('content-type') || '').includes('pdf')) {
-                            throw new Error('Proxy bukan PDF');
+                            return; // Tetap di pratinjau Google Drive instan tanpa gangguan
                         }
 
                         const arrayBuffer = await resp.arrayBuffer();
@@ -1292,16 +1289,20 @@
 
                         if (token !== activeRenderToken) return;
 
+                        // Proxy berhasil -> upgrade mulus ke PDF.js Viewer (Zoom, Cetak, Gulir Atas/Bawah)
                         currentPdfDoc = pdf;
                         this.pdfTotalPages = pdf.numPages;
-                        this.isLoadingPdf = false;
+                        this.useIframeFallback = false;
+
+                        if (needsValidityCheck) {
+                            this.isAnalyzingValidity = true;
+                        }
 
                         await this.$nextTick();
                         const firstCanvas = await this.renderFirstPageThenRest(token);
 
                         if (token !== activeRenderToken) return;
 
-                        // Baca otomatis masa berlaku dari teks PDF (HKI Merek) segera setelah halaman 1 siap
                         if (needsValidityCheck) {
                             await this.extractAndSaveHkiValidity(pdf, item, firstCanvas, token);
                         }
