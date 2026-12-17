@@ -31,9 +31,9 @@
             </a>
 
             {{-- Export Excel --}}
-            <a href="{{ route('dukungan.legalitas.database.export', ['tab' => $activeTab, 'search' => request('search')]) }}" 
+            <a :href="exportExcelUrl" 
                class="h-11 px-4.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-black transition flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 cursor-pointer whitespace-nowrap">
-                <span>📥 Export Excel (.xlsx)</span>
+                <span x-text="selectedIds.length > 0 ? '📥 Export Tertanda (' + selectedIds.length + ')' : '📥 Export Excel (.xlsx)'">📥 Export Excel (.xlsx)</span>
             </a>
 
             {{-- Unggah Data Massal --}}
@@ -137,7 +137,7 @@
     {{-- Sub Menu Navigation Pills --}}
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div class="flex flex-wrap items-center gap-3">
-            <a href="{{ route('dukungan.legalitas.database', array_merge(request()->query(), ['tab' => 'hki'])) }}" 
+            <a href="{{ route('dukungan.legalitas.database', array_filter(['tab' => 'hki', 'search' => request('search')])) }}" 
                class="px-6 py-3.5 rounded-2xl font-black text-xs transition flex items-center gap-3 shadow-sm cursor-pointer {{ $activeTab === 'hki' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-orange-500/25 ring-2 ring-amber-400/50' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200' }}">
                 <span class="text-lg">🏷️</span>
                 <span>Database HKI Merek</span>
@@ -146,7 +146,7 @@
                 </span>
             </a>
 
-            <a href="{{ route('dukungan.legalitas.database', array_merge(request()->query(), ['tab' => 'halal'])) }}" 
+            <a href="{{ route('dukungan.legalitas.database', array_filter(['tab' => 'halal', 'search' => request('search')])) }}" 
                class="px-6 py-3.5 rounded-2xl font-black text-xs transition flex items-center gap-3 shadow-sm cursor-pointer {{ $activeTab === 'halal' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-emerald-600/25 ring-2 ring-emerald-400/50' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200' }}">
                 <span class="text-lg">🟢</span>
                 <span>Database Sertifikat Halal</span>
@@ -158,20 +158,44 @@
     </div>
 
     {{-- Filter & Search Bar Card --}}
-    <div class="bg-white rounded-[32px] border border-slate-200 p-6 shadow-sm space-y-6">
-        <form method="GET" action="{{ route('dukungan.legalitas.database') }}" class="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
+    <div class="bg-white rounded-[32px] border border-slate-200 p-6 shadow-sm space-y-5">
+        <form method="GET" action="{{ route('dukungan.legalitas.database') }}" class="flex flex-col lg:flex-row gap-4 justify-between items-stretch lg:items-center">
             <input type="hidden" name="tab" value="{{ $activeTab }}">
+            @if(!empty($statusFilter))
+                <input type="hidden" name="status_filter" value="{{ $statusFilter }}">
+            @endif
             
-            <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Menampilkan Tabel:</span>
-                <span class="px-3 py-1 bg-slate-100 rounded-lg text-xs font-black text-slate-800 uppercase">
-                    {{ $activeTab === 'halal' ? 'Database Halal' : 'Database HKI Merek' }}
-                </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">Filter Status:</span>
+                @php
+                    $baseFilterParams = array_filter(['tab' => $activeTab, 'search' => request('search')]);
+                    $primaryApprovedKey = $activeTab === 'halal' ? 'terbit' : 'terdaftar';
+                    $primaryApprovedLabel = $activeTab === 'halal' ? 'Terbit' : 'Didaftar / Terdaftar';
+                @endphp
+                <a href="{{ route('dukungan.legalitas.database', $baseFilterParams) }}"
+                   class="px-3 py-1.5 rounded-xl text-xs font-black transition border {{ empty($statusFilter) ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' }}">
+                    Semua ({{ number_format($statusCounts['all'] ?? 0) }})
+                </a>
+                <a href="{{ route('dukungan.legalitas.database', array_merge($baseFilterParams, ['status_filter' => $primaryApprovedKey])) }}"
+                   class="px-3 py-1.5 rounded-xl text-xs font-black transition border inline-flex items-center gap-1.5 {{ $statusFilter === $primaryApprovedKey ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' }}">
+                    <span class="w-2 h-2 rounded-full {{ $statusFilter === $primaryApprovedKey ? 'bg-white' : 'bg-emerald-500' }}"></span>
+                    <span>{{ $primaryApprovedLabel }} ({{ number_format($statusCounts[$primaryApprovedKey] ?? 0) }})</span>
+                </a>
+                <a href="{{ route('dukungan.legalitas.database', array_merge($baseFilterParams, ['status_filter' => 'proses'])) }}"
+                   class="px-3 py-1.5 rounded-xl text-xs font-black transition border inline-flex items-center gap-1.5 {{ $statusFilter === 'proses' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100' }}">
+                    <span class="w-2 h-2 rounded-full {{ $statusFilter === 'proses' ? 'bg-white' : 'bg-amber-500' }}"></span>
+                    <span>Dalam Proses ({{ number_format($statusCounts['proses'] ?? 0) }})</span>
+                </a>
+                <a href="{{ route('dukungan.legalitas.database', array_merge($baseFilterParams, ['status_filter' => 'ditolak'])) }}"
+                   class="px-3 py-1.5 rounded-xl text-xs font-black transition border inline-flex items-center gap-1.5 {{ $statusFilter === 'ditolak' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' }}">
+                    <span class="w-2 h-2 rounded-full {{ $statusFilter === 'ditolak' ? 'bg-white' : 'bg-rose-500' }}"></span>
+                    <span>Ditolak ({{ number_format($statusCounts['ditolak'] ?? 0) }})</span>
+                </a>
             </div>
 
             <div class="flex flex-col sm:flex-row flex-wrap gap-2 shrink-0">
-                <div class="relative min-w-[280px]">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari NIK / NIB / Merek / Nama..." class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
+                <div class="relative min-w-[300px]">
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="{{ $activeTab === 'halal' ? 'Cari Nama PU / Merk / NIK / NIB / No Sertifikat / Status...' : 'Cari Merek / NIK / NIB / No Permohonan / IDM / Kelas / Status...' }}" class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                     </svg>
@@ -179,7 +203,7 @@
                 <button type="submit" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer">
                     Cari
                 </button>
-                @if(request('search'))
+                @if(request('search') || !empty($statusFilter))
                     <a href="{{ route('dukungan.legalitas.database', ['tab' => $activeTab]) }}" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition">
                         Reset
                     </a>
@@ -187,12 +211,122 @@
             </div>
         </form>
 
+        @if(request('search') && ($otherTabMatchCount ?? 0) > 0)
+            <div class="px-4 py-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+                <span>
+                    💡 Ditemukan <b>{{ number_format($otherTabMatchCount) }}</b> data cocok dengan kata kunci "<b>{{ request('search') }}</b>" di tab <b>{{ $activeTab === 'hki' ? 'Database Sertifikat Halal' : 'Database HKI Merek' }}</b>.
+                </span>
+                <a href="{{ route('dukungan.legalitas.database', ['tab' => $activeTab === 'hki' ? 'halal' : 'hki', 'search' => request('search')]) }}"
+                   class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] transition">
+                    Lihat di Tab {{ $activeTab === 'hki' ? 'Sertifikat Halal' : 'HKI Merek' }} →
+                </a>
+            </div>
+        @endif
+
+        {{-- QUICK SELECTION & BULK ACTION TOOLBAR (SELECT SEMUA / SEBAGIAN / TERTANDA) --}}
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all"
+             :class="selectedIds.length > 0 ? 'bg-slate-900 text-white border-slate-800 shadow-lg' : 'bg-slate-50/90 text-slate-700 border-slate-200/80'">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox"
+                           :checked="isAllPageSelected"
+                           x-effect="$el.indeterminate = isPagePartiallySelected"
+                           @change="toggleSelectPage()"
+                           class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                    <span :class="selectedIds.length > 0 ? 'text-white font-black' : 'text-slate-700 font-extrabold'">
+                        Pilih Halaman Ini ({{ $items->count() }})
+                    </span>
+                </label>
+
+                <span class="text-slate-400">•</span>
+
+                <button type="button"
+                        @click="selectAllMatching()"
+                        x-show="allMatchingIds.length > 0 && selectedIds.length < allMatchingIds.length"
+                        :class="selectedIds.length > 0 ? 'bg-white/15 hover:bg-white/25 text-amber-300 border-white/20' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'"
+                        class="px-3 py-1 rounded-xl border text-[11px] font-black transition cursor-pointer">
+                    ☑️ Pilih Semua Data ({{ count($allMatchingIds ?? []) }})
+                </button>
+
+                <template x-if="selectedIds.length > 0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-3 py-1 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px]">
+                            <span x-text="selectedIds.length"></span> Data Tertanda
+                        </span>
+                        <button type="button" @click="clearSelection()" class="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-bold transition cursor-pointer">
+                            ✕ Bersihkan Pilihan
+                        </button>
+                    </div>
+                </template>
+            </div>
+
+            {{-- Bulk Actions when >= 1 item checked --}}
+            <div x-show="selectedIds.length > 0" x-cloak class="flex flex-wrap items-center gap-2">
+                <a :href="exportExcelUrl"
+                   class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition flex items-center gap-1.5 cursor-pointer">
+                    <span>📥 Export Tertanda (<span x-text="selectedIds.length"></span>)</span>
+                </a>
+
+                <div class="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/15">
+                    <select x-model="bulkStatusValue" class="bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg outline-none border border-slate-700">
+                        @if($activeTab === 'hki')
+                            <option value="(TM) Didaftar">🟢 (TM) Didaftar</option>
+                            <option value="Dalam Proses">🟡 Dalam Proses</option>
+                            <option value="(TM) Pemeriksa Substantif 1 (DISTDOC)">🟡 (TM) Pemeriksa Substantif</option>
+                            <option value="(TM) Ditolak">🔴 (TM) Ditolak</option>
+                        @else
+                            <option value="Terbit SH">🟢 Terbit SH</option>
+                            <option value="Dalam Proses">🟡 Dalam Proses</option>
+                            <option value="Ditolak">🔴 Ditolak</option>
+                        @endif
+                    </select>
+                    <button type="button" @click="submitBulkStatus()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition cursor-pointer">
+                        Ubah Status
+                    </button>
+                </div>
+
+                <button type="button" @click="confirmBulkDelete()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer">
+                    <span>🗑️ Hapus Tertanda (<span x-text="selectedIds.length"></span>)</span>
+                </button>
+            </div>
+        </div>
+
+        {{-- Hidden Forms for Bulk Actions --}}
+        <form id="bulkDestroyForm" action="{{ route('dukungan.legalitas.database.bulk_destroy') }}" method="POST" class="hidden">
+            @csrf
+            <input type="hidden" name="tab" value="{{ $activeTab }}">
+            <input type="hidden" name="search" value="{{ request('search') }}">
+            <input type="hidden" name="status_filter" value="{{ $statusFilter ?? '' }}">
+            <template x-for="id in selectedIds" :key="'del_' + id">
+                <input type="hidden" name="ids[]" :value="id">
+            </template>
+        </form>
+
+        <form id="bulkStatusForm" action="{{ route('dukungan.legalitas.database.bulk_status') }}" method="POST" class="hidden">
+            @csrf
+            <input type="hidden" name="tab" value="{{ $activeTab }}">
+            <input type="hidden" name="search" value="{{ request('search') }}">
+            <input type="hidden" name="status_filter" value="{{ $statusFilter ?? '' }}">
+            <input type="hidden" name="new_status" :value="bulkStatusValue">
+            <template x-for="id in selectedIds" :key="'st_' + id">
+                <input type="hidden" name="ids[]" :value="id">
+            </template>
+        </form>
+
         {{-- TAB 1: DATABASE HKI MEREK TABLE --}}
         @if($activeTab === 'hki')
         <div class="overflow-x-auto rounded-2xl border border-slate-200">
-            <table class="w-full text-left border-collapse min-w-[1200px]">
+            <table class="w-full text-left border-collapse min-w-[1260px]">
                 <thead>
                     <tr class="bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">
+                        <th class="py-4 px-3 text-center w-11 border-b border-slate-800">
+                            <input type="checkbox"
+                                   :checked="isAllPageSelected"
+                                   x-effect="$el.indeterminate = isPagePartiallySelected"
+                                   @change="toggleSelectPage()"
+                                   title="Pilih semua baris di halaman ini"
+                                   class="w-4 h-4 rounded border-slate-500 text-amber-500 focus:ring-amber-400 cursor-pointer">
+                        </th>
                         <th class="py-4 px-3 text-center w-12 border-b border-slate-800">No.</th>
                         <th class="py-4 px-4 border-b border-slate-800">NIK (16 Digit)</th>
                         <th class="py-4 px-4 border-b border-slate-800">NIB (13 Digit)</th>
@@ -209,7 +343,26 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200 text-xs font-medium text-slate-700">
                     @forelse($items as $index => $item)
-                        <tr class="hover:bg-amber-50/30 transition-colors">
+                        @php
+                            $hkiCat = $item->status_category;
+                            $hkiBadgeClass = match($hkiCat) {
+                                'terdaftar' => 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+                                'ditolak'   => 'bg-rose-100 text-rose-700 border border-rose-200',
+                                default     => 'bg-amber-100 text-amber-800 border border-amber-300',
+                            };
+                            $hkiDotClass = match($hkiCat) {
+                                'terdaftar' => 'bg-emerald-500',
+                                'ditolak'   => 'bg-rose-500',
+                                default     => 'bg-amber-500',
+                            };
+                        @endphp
+                        <tr class="hover:bg-amber-50/30 transition-colors" :class="isSelected({{ $item->id }}) ? 'bg-amber-50/80 ring-1 ring-inset ring-amber-300/60' : ''">
+                            <td class="py-4 px-3 text-center">
+                                <input type="checkbox"
+                                       :checked="isSelected({{ $item->id }})"
+                                       @change="toggleRow({{ $item->id }})"
+                                       class="w-4 h-4 rounded border-slate-300 text-amber-500 focus:ring-amber-400 cursor-pointer">
+                            </td>
                             <td class="py-4 px-3 text-center font-bold text-slate-400">
                                 {{ $items->firstItem() + $index }}
                             </td>
@@ -223,7 +376,12 @@
                                 {{ $item->nomor_transaksi ?: '-' }}
                             </td>
                             <td class="py-4 px-4 font-black text-slate-900">
-                                {{ $item->merek }}
+                                <div>{{ $item->merek }}</div>
+                                @if(!empty($item->nomor_pendaftaran))
+                                    <span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[10px] font-bold">
+                                        IDM: {{ $item->nomor_pendaftaran }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="py-4 px-3 text-center font-bold text-amber-700">
                                 {{ $item->kelas ?: '-' }}
@@ -244,8 +402,9 @@
                                 {{ $item->tipe_permohonan ?: 'Merek Dagang' }}
                             </td>
                             <td class="py-4 px-4">
-                                <span class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg text-[11px] font-extrabold">
-                                    {{ $item->status_permohonan_merek ?: '(TM) Didaftar' }}
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold {{ $hkiBadgeClass }}">
+                                    <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $hkiDotClass }}"></span>
+                                    <span>{{ $item->status_permohonan_merek ?: '(TM) Didaftar' }}</span>
                                 </span>
                             </td>
                             <td class="py-4 px-4">
@@ -274,11 +433,15 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="12" class="py-16 text-center text-slate-400 font-bold">
+                            <td colspan="13" class="py-16 text-center text-slate-400 font-bold">
                                 <div class="flex flex-col items-center justify-center gap-2">
                                     <span class="text-4xl animate-bounce">🏷️</span>
-                                    <span class="text-sm font-black text-slate-600">Tabel Database HKI Merek Masih Kosong</span>
-                                    <span class="text-xs font-normal text-slate-400 max-w-sm">Klik tombol "➕ Input Data HKI Merek Baru" atau "📤 Unggah Data Massal" di atas untuk memasukkan data!</span>
+                                    <span class="text-sm font-black text-slate-600">
+                                        {{ request('search') || !empty($statusFilter) ? 'Tidak Ada Data HKI Merek yang Cocok dengan Pencarian / Filter' : 'Tabel Database HKI Merek Masih Kosong' }}
+                                    </span>
+                                    <span class="text-xs font-normal text-slate-400 max-w-sm">
+                                        {{ request('search') || !empty($statusFilter) ? 'Coba gunakan kata kunci lain atau klik tombol Reset.' : 'Klik tombol "➕ Input Data HKI Merek Baru" atau "📤 Unggah Data Massal" di atas untuk memasukkan data!' }}
+                                    </span>
                                 </div>
                             </td>
                         </tr>
@@ -291,9 +454,17 @@
         {{-- TAB 2: DATABASE SERTIFIKAT HALAL TABLE --}}
         @if($activeTab === 'halal')
         <div class="overflow-x-auto rounded-2xl border border-slate-200">
-            <table class="w-full text-left border-collapse min-w-[1400px]">
+            <table class="w-full text-left border-collapse min-w-[1460px]">
                 <thead>
                     <tr class="bg-slate-900 text-white text-[11px] font-black uppercase tracking-wider">
+                        <th class="py-4 px-3 text-center w-11 border-b border-slate-800">
+                            <input type="checkbox"
+                                   :checked="isAllPageSelected"
+                                   x-effect="$el.indeterminate = isPagePartiallySelected"
+                                   @change="toggleSelectPage()"
+                                   title="Pilih semua baris di halaman ini"
+                                   class="w-4 h-4 rounded border-slate-500 text-emerald-500 focus:ring-emerald-400 cursor-pointer">
+                        </th>
                         <th class="py-4 px-3 text-center w-12 border-b border-slate-800">No</th>
                         <th class="py-4 px-4 border-b border-slate-800">NIK (16 Digit)</th>
                         <th class="py-4 px-4 border-b border-slate-800">NIB (13 Digit)</th>
@@ -312,7 +483,26 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200 text-xs font-medium text-slate-700">
                     @forelse($items as $index => $item)
-                        <tr class="hover:bg-emerald-50/30 transition-colors">
+                        @php
+                            $halalCat = $item->status_category;
+                            $halalBadgeClass = match($halalCat) {
+                                'terbit'  => 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+                                'ditolak' => 'bg-rose-100 text-rose-700 border border-rose-200',
+                                default   => 'bg-amber-100 text-amber-800 border border-amber-300',
+                            };
+                            $halalDotClass = match($halalCat) {
+                                'terbit'  => 'bg-emerald-500',
+                                'ditolak' => 'bg-rose-500',
+                                default   => 'bg-amber-500',
+                            };
+                        @endphp
+                        <tr class="hover:bg-emerald-50/30 transition-colors" :class="isSelected({{ $item->id }}) ? 'bg-emerald-50/80 ring-1 ring-inset ring-emerald-300/60' : ''">
+                            <td class="py-4 px-3 text-center">
+                                <input type="checkbox"
+                                       :checked="isSelected({{ $item->id }})"
+                                       @change="toggleRow({{ $item->id }})"
+                                       class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                            </td>
                             <td class="py-4 px-3 text-center font-bold text-slate-400">
                                 {{ $items->firstItem() + $index }}
                             </td>
@@ -335,8 +525,9 @@
                                 {{ $item->formatted_tanggal_daftar ?: '-' }}
                             </td>
                             <td class="py-4 px-4">
-                                <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-extrabold">
-                                    {{ $item->status ?: 'Terbit' }}
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold {{ $halalBadgeClass }}">
+                                    <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $halalDotClass }}"></span>
+                                    <span>{{ $item->status ?: 'Terbit' }}</span>
                                 </span>
                             </td>
                             <td class="py-4 px-4 font-mono text-xs">
@@ -377,11 +568,15 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="14" class="py-16 text-center text-slate-400 font-bold">
+                            <td colspan="15" class="py-16 text-center text-slate-400 font-bold">
                                 <div class="flex flex-col items-center justify-center gap-2">
                                     <span class="text-4xl animate-bounce">🟢</span>
-                                    <span class="text-sm font-black text-slate-600">Tabel Database Sertifikat Halal Masih Kosong</span>
-                                    <span class="text-xs font-normal text-slate-400 max-w-sm">Klik tombol "➕ Input Data Sertifikat Halal Baru" atau "📤 Unggah Data Massal" di atas untuk memasukkan data!</span>
+                                    <span class="text-sm font-black text-slate-600">
+                                        {{ request('search') || !empty($statusFilter) ? 'Tidak Ada Data Sertifikat Halal yang Cocok dengan Pencarian / Filter' : 'Tabel Database Sertifikat Halal Masih Kosong' }}
+                                    </span>
+                                    <span class="text-xs font-normal text-slate-400 max-w-sm">
+                                        {{ request('search') || !empty($statusFilter) ? 'Coba gunakan kata kunci lain atau klik tombol Reset.' : 'Klik tombol "➕ Input Data Sertifikat Halal Baru" atau "📤 Unggah Data Massal" di atas untuk memasukkan data!' }}
+                                    </span>
                                 </div>
                             </td>
                         </tr>
@@ -504,10 +699,18 @@
                         <div class="space-y-1">
                             <label class="block text-xs font-black uppercase text-slate-700">8. Status Permohonan</label>
                             <select name="status_permohonan_merek" x-model="hkiForm.status_permohonan_merek" @change="checkHkiTouched()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-800 outline-none focus:border-amber-500 focus:bg-white transition">
-                                <option value="(TM) Didaftar">(TM) Didaftar</option>
-                                <option value="Terbit / Sertifikasi">Terbit / Sertifikasi</option>
-                                <option value="Dalam Proses">Dalam Proses</option>
-                                <option value="Ditolak">Ditolak</option>
+                                <option value="(TM) Didaftar">🟢 (TM) Didaftar (Terdaftar)</option>
+                                <option value="Terbit / Sertifikasi">🟢 Terbit / Sertifikasi</option>
+                                <option value="Dalam Proses">🟡 Dalam Proses</option>
+                                <option value="(TM) Pelayanan Teknis">🟡 (TM) Pelayanan Teknis</option>
+                                <option value="(TM) Pengumuman">🟡 (TM) Pengumuman</option>
+                                <option value="(TM) Pemeriksa Substantif 1 (DISTDOC)">🟡 (TM) Pemeriksa Substantif 1 (DISTDOC)</option>
+                                <option value="(TM) Untuk Didaftar">🟡 (TM) Untuk Didaftar</option>
+                                <option value="(TM) Ditolak">🔴 (TM) Ditolak</option>
+                                <option value="Ditolak">🔴 Ditolak</option>
+                                <template x-if="hkiForm.status_permohonan_merek && !presetHkiStatuses.includes(hkiForm.status_permohonan_merek)">
+                                    <option :value="hkiForm.status_permohonan_merek" x-text="hkiForm.status_permohonan_merek"></option>
+                                </template>
                             </select>
                         </div>
                     </div>
@@ -592,9 +795,14 @@
                         <div class="space-y-1">
                             <label class="block text-xs font-black uppercase text-slate-700">7. Status Halal</label>
                             <select name="status" x-model="halalForm.status" @change="checkHalalTouched()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition">
-                                <option value="Terbit">Terbit / Sertifikasi Ada</option>
-                                <option value="Dalam Proses">Dalam Proses</option>
-                                <option value="Belum">Belum</option>
+                                <option value="Terbit SH">🟢 Terbit SH</option>
+                                <option value="Terbit">🟢 Terbit / Sertifikasi Ada</option>
+                                <option value="Dalam Proses">🟡 Dalam Proses</option>
+                                <option value="Belum">🟡 Belum</option>
+                                <option value="Ditolak">🔴 Ditolak</option>
+                                <template x-if="halalForm.status && !presetHalalStatuses.includes(halalForm.status)">
+                                    <option :value="halalForm.status" x-text="halalForm.status"></option>
+                                </template>
                             </select>
                         </div>
 
@@ -878,8 +1086,54 @@
 
 <script>
 function legalitasDatabaseApp() {
+    const storageKey = 'ikmjuara_legalitas_sel_{{ $activeTab }}';
+    const allMatchingIds = @json($allMatchingIds ?? []);
+    const pageIds = @json($items->pluck('id')->values());
+    const hadFlashSuccess = @json(session()->has('success'));
+
+    if (hadFlashSuccess) {
+        try { sessionStorage.removeItem(storageKey); } catch (e) {}
+    }
+
+    let initialSelected = [];
+    try {
+        const raw = sessionStorage.getItem(storageKey);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+                const validSet = new Set(allMatchingIds.map(Number));
+                initialSelected = parsed.map(Number).filter(id => validSet.has(id));
+            }
+        }
+    } catch (e) {}
+
     return {
         activeTab: '{{ $activeTab }}',
+        allMatchingIds: allMatchingIds.map(Number),
+        pageIds: pageIds.map(Number),
+        selectedIds: initialSelected,
+        bulkStatusValue: '{{ $activeTab === 'halal' ? 'Terbit SH' : '(TM) Didaftar' }}',
+        isBulkDeleteMode: false,
+
+        presetHkiStatuses: [
+            '(TM) Didaftar',
+            'Terbit / Sertifikasi',
+            'Dalam Proses',
+            '(TM) Pelayanan Teknis',
+            '(TM) Pengumuman',
+            '(TM) Pemeriksa Substantif 1 (DISTDOC)',
+            '(TM) Untuk Didaftar',
+            '(TM) Ditolak',
+            'Ditolak'
+        ],
+        presetHalalStatuses: [
+            'Terbit SH',
+            'Terbit',
+            'Dalam Proses',
+            'Belum',
+            'Ditolak'
+        ],
+
         isFormModalOpen: false,
         isEditMode: false,
         editId: null,
@@ -934,6 +1188,100 @@ function legalitasDatabaseApp() {
         deleteType: null,
         deleteId: null,
         deleteTitle: '',
+
+        persistSelection() {
+            try {
+                sessionStorage.setItem(storageKey, JSON.stringify(this.selectedIds));
+            } catch (e) {}
+        },
+
+        isSelected(id) {
+            return this.selectedIds.includes(Number(id));
+        },
+
+        get isAllPageSelected() {
+            return this.pageIds.length > 0 && this.pageIds.every(id => this.selectedIds.includes(id));
+        },
+
+        get isPagePartiallySelected() {
+            if (this.pageIds.length === 0) return false;
+            const countOnPage = this.pageIds.filter(id => this.selectedIds.includes(id)).length;
+            return countOnPage > 0 && countOnPage < this.pageIds.length;
+        },
+
+        get exportExcelUrl() {
+            const base = '{{ route('dukungan.legalitas.database.export') }}';
+            const params = new URLSearchParams();
+            params.set('tab', this.activeTab);
+            @if(request('search'))
+                params.set('search', @json(request('search')));
+            @endif
+            @if(!empty($statusFilter))
+                params.set('status_filter', @json($statusFilter));
+            @endif
+            if (this.selectedIds.length > 0) {
+                params.set('ids', this.selectedIds.join(','));
+            }
+            return base + '?' + params.toString();
+        },
+
+        toggleRow(id) {
+            const numId = Number(id);
+            if (this.selectedIds.includes(numId)) {
+                this.selectedIds = this.selectedIds.filter(x => x !== numId);
+            } else {
+                this.selectedIds = [...this.selectedIds, numId];
+            }
+            this.persistSelection();
+        },
+
+        toggleSelectPage() {
+            if (this.isAllPageSelected) {
+                const pageSet = new Set(this.pageIds);
+                this.selectedIds = this.selectedIds.filter(id => !pageSet.has(id));
+            } else {
+                const merged = new Set([...this.selectedIds, ...this.pageIds]);
+                this.selectedIds = Array.from(merged);
+            }
+            this.persistSelection();
+        },
+
+        selectAllMatching() {
+            this.selectedIds = [...this.allMatchingIds];
+            this.persistSelection();
+        },
+
+        clearSelection() {
+            this.selectedIds = [];
+            this.persistSelection();
+        },
+
+        submitBulkStatus() {
+            if (this.selectedIds.length === 0) return;
+            Swal.fire({
+                title: 'Ubah Status Data Tertanda?',
+                html: `Status <b>${this.selectedIds.length}</b> data terpilih akan diubah menjadi <b>${this.bulkStatusValue}</b>.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Ubah Status!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('bulkStatusForm').submit();
+                }
+            });
+        },
+
+        confirmBulkDelete() {
+            if (this.selectedIds.length === 0) return;
+            this.isBulkDeleteMode = true;
+            this.deleteType = 'bulk';
+            this.deleteId = null;
+            this.deleteTitle = this.selectedIds.length + ' data tertanda yang dipilih';
+            this.isDeleteModalOpen = true;
+        },
 
         get formActionUrl() {
             if (this.activeTab === 'hki') {
@@ -1083,6 +1431,7 @@ function legalitasDatabaseApp() {
         },
 
         confirmDelete(type, id, title) {
+            this.isBulkDeleteMode = false;
             this.deleteType = type;
             this.deleteId = id;
             this.deleteTitle = title;
@@ -1090,6 +1439,10 @@ function legalitasDatabaseApp() {
         },
 
         executeDelete() {
+            if (this.isBulkDeleteMode && this.selectedIds.length > 0) {
+                document.getElementById('bulkDestroyForm').submit();
+                return;
+            }
             if (this.deleteType && this.deleteId) {
                 document.getElementById('deleteForm_' + this.deleteType + '_' + this.deleteId).submit();
             }

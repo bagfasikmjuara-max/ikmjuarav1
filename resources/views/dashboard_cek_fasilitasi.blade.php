@@ -320,12 +320,19 @@
                                 : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'"
                             class="text-left p-4 rounded-2xl border transition-all duration-200 shadow-sm hover:shadow-md space-y-1.5">
                             <template x-if="activeTab === 'hki'">
-                                <div>
+                                <div class="space-y-2">
                                     <div class="flex items-start justify-between gap-2">
                                         <h4 class="font-black text-slate-800 text-sm uppercase leading-snug" x-text="item.merek"></h4>
                                         <span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-indigo-100 text-indigo-700 whitespace-nowrap" x-text="'Kelas ' + item.kelas"></span>
                                     </div>
-                                    <p class="text-[11px] font-mono text-slate-500 mt-1.5">Permohonan: <b class="text-slate-700" x-text="item.nomor_permohonan"></b></p>
+                                    <div>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold border"
+                                              :class="getHkiStatusBadgeClass(item)">
+                                            <span class="w-1.5 h-1.5 rounded-full" :class="getHkiStatusDotClass(item)"></span>
+                                            <span x-text="item.status_permohonan_merek"></span>
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] font-mono text-slate-500">Permohonan: <b class="text-slate-700" x-text="item.nomor_permohonan"></b></p>
                                     <p class="text-[11px] font-mono text-slate-500">Transaksi: <b class="text-slate-700" x-text="item.nomor_transaksi"></b></p>
                                 </div>
                             </template>
@@ -333,7 +340,9 @@
                                 <div>
                                     <div class="flex items-start justify-between gap-2">
                                         <h4 class="font-black text-slate-800 text-sm uppercase leading-snug" x-text="item.nama_pu"></h4>
-                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-700 whitespace-nowrap" x-text="item.status"></span>
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap border"
+                                              :class="getHalalStatusBadgeClass(item)"
+                                              x-text="item.status"></span>
                                     </div>
                                     <p class="text-[11px] text-slate-500 mt-1.5">Merek: <b class="text-slate-700" x-text="item.merk_dagang"></b></p>
                                     <p class="text-[11px] font-mono text-slate-500">Sertifikat: <b class="text-slate-700" x-text="item.no_sertifikat"></b></p>
@@ -349,7 +358,7 @@
         {{-- DETAIL & INLINE CERTIFICATE PREVIEW CARD (HKI MEREK)              --}}
         {{-- ================================================================= --}}
         <template x-if="selectedItem && activeTab === 'hki'">
-            <div x-transition class="bg-white rounded-[36px] border border-indigo-200/80 shadow-xl shadow-indigo-950/5 overflow-hidden">
+            <div id="detailCardHki" x-transition class="bg-white rounded-[36px] border border-indigo-200/80 shadow-xl shadow-indigo-950/5 overflow-hidden">
                 {{-- Top Accent Strip --}}
                 <div class="h-1.5 bg-gradient-to-r from-indigo-600 via-blue-500 to-emerald-500"></div>
 
@@ -382,10 +391,66 @@
                                 <i class="bi bi-whatsapp"></i>
                                 <span>Bagikan</span>
                             </a>
-                            <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase border shadow-sm"
+                                 :class="getHkiStatusBadgeClass(selectedItem)">
+                                <span class="w-2 h-2 rounded-full" :class="getHkiStatusDotClass(selectedItem)"></span>
                                 <span x-text="selectedItem.status_permohonan_merek"></span>
                             </div>
+                        </div>
+                    </div>
+
+                    {{-- BANNER KHUSUS UNTUK MEREK MASIH DALAM PROSES --}}
+                    <div x-show="getHkiStatusCategory(selectedItem) === 'proses'" x-cloak x-transition
+                         class="p-5 lg:p-6 rounded-3xl bg-gradient-to-r from-amber-50 via-yellow-50/70 to-white border-2 border-amber-300/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-amber-500/20">
+                                <i class="bi bi-hourglass-split"></i>
+                            </div>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2 mb-1">
+                                    <span class="text-[10px] font-black uppercase tracking-wider text-amber-700">Progres Permohonan HKI Merek</span>
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Masih Dalam Proses
+                                    </span>
+                                </div>
+                                <h3 class="text-base lg:text-lg font-black text-slate-900" x-text="selectedItem.status_permohonan_merek"></h3>
+                                <p class="text-xs text-slate-600 font-medium mt-1 leading-relaxed max-w-2xl">
+                                    Permohonan merek ini telah tercatat dan sedang berada dalam tahapan pemeriksaan resmi pada <b>DJKI Kementerian Hukum</b>. Sertifikat Merek &amp; Nomor IDM akan tersedia otomatis setelah status terbit menjadi <b>(TM) Didaftar</b>.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5 self-start lg:self-center shrink-0">
+                            <button type="button"
+                               @click="handleProtectedAction('Cek di PDKI', 'https://pdki-indonesia.dgip.go.id/search?type=trademark&keyword=' + encodeURIComponent(selectedItem.nomor_permohonan !== '-' ? selectedItem.nomor_permohonan : selectedItem.merek))"
+                               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-black bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 transition cursor-pointer">
+                                <i class="bi bi-box-arrow-up-right"></i>
+                                <span>Cek Progres di PDKI DJKI</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- BANNER KHUSUS UNTUK MEREK DITOLAK --}}
+                    <div x-show="getHkiStatusCategory(selectedItem) === 'ditolak'" x-cloak x-transition
+                         class="p-5 lg:p-6 rounded-3xl bg-gradient-to-r from-rose-50 via-red-50/70 to-white border-2 border-rose-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-rose-600/20">
+                                <i class="bi bi-x-octagon-fill"></i>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-black uppercase tracking-wider text-rose-700 block mb-0.5">Status Permohonan HKI Merek</span>
+                                <h3 class="text-base lg:text-lg font-black text-rose-900" x-text="selectedItem.status_permohonan_merek"></h3>
+                                <p class="text-xs text-rose-700/90 font-medium mt-1 leading-relaxed max-w-2xl">
+                                    Permohonan merek ini berstatus ditolak/tidak dapat didaftarkan. Silakan hubungi tim pendamping IKM JUARA Disnaker KUKM Kota Madiun untuk konsultasi pengajuan/revisi merek.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="shrink-0 self-start lg:self-center">
+                            <a :href="'https://wa.me/' + adminWa + '?text=' + encodeURIComponent('Halo Admin IKM JUARA, saya ingin berkonsultasi terkait status permohonan merek ' + selectedItem.merek + ' (' + selectedItem.nomor_permohonan + ').')"
+                               target="_blank" rel="noopener"
+                               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white shadow-md transition">
+                                <i class="bi bi-whatsapp"></i>
+                                <span>Konsultasi Admin</span>
+                            </a>
                         </div>
                     </div>
 
@@ -495,12 +560,12 @@
                                     <i class="bi bi-clipboard-check-fill text-sm"></i>
                                     <span>Salin Nomor IDM</span>
                                 </button>
-                                <a :href="'https://pdki-indonesia.dgip.go.id/search?type=trademark&keyword=' + encodeURIComponent(selectedItem.nomor_pendaftaran)"
-                                    target="_blank" rel="noopener"
-                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition">
+                                <button type="button"
+                                    @click="handleProtectedAction('Cek di PDKI', 'https://pdki-indonesia.dgip.go.id/search?type=trademark&keyword=' + encodeURIComponent(selectedItem.nomor_pendaftaran))"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition cursor-pointer">
                                     <i class="bi bi-box-arrow-up-right text-indigo-600"></i>
                                     <span>Cek di PDKI</span>
-                                </a>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -570,13 +635,38 @@
                             </div>
                         </div>
 
-                        <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 flex items-start gap-3">
-                            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                                <i class="bi bi-check-circle-fill"></i>
+                        <div class="p-4 rounded-2xl border flex items-start gap-3"
+                             :class="{
+                                 'bg-emerald-50/50 border-emerald-200/70': getHkiStatusCategory(selectedItem) === 'terdaftar',
+                                 'bg-amber-50/70 border-amber-300/80': getHkiStatusCategory(selectedItem) === 'proses',
+                                 'bg-rose-50/60 border-rose-200/80': getHkiStatusCategory(selectedItem) === 'ditolak'
+                             }">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                 :class="{
+                                     'bg-emerald-100 text-emerald-700': getHkiStatusCategory(selectedItem) === 'terdaftar',
+                                     'bg-amber-100 text-amber-800': getHkiStatusCategory(selectedItem) === 'proses',
+                                     'bg-rose-100 text-rose-700': getHkiStatusCategory(selectedItem) === 'ditolak'
+                                 }">
+                                <i :class="{
+                                    'bi bi-check-circle-fill': getHkiStatusCategory(selectedItem) === 'terdaftar',
+                                    'bi bi-hourglass-split': getHkiStatusCategory(selectedItem) === 'proses',
+                                    'bi bi-x-circle-fill': getHkiStatusCategory(selectedItem) === 'ditolak'
+                                }"></i>
                             </div>
                             <div class="min-w-0">
-                                <span class="text-[10px] font-extrabold text-emerald-600/80 uppercase tracking-wider block">Status Permohonan Merek</span>
-                                <span class="text-sm font-black text-emerald-700 mt-0.5 block" x-text="selectedItem.status_permohonan_merek"></span>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider block"
+                                      :class="{
+                                          'text-emerald-600/80': getHkiStatusCategory(selectedItem) === 'terdaftar',
+                                          'text-amber-700/90': getHkiStatusCategory(selectedItem) === 'proses',
+                                          'text-rose-600/85': getHkiStatusCategory(selectedItem) === 'ditolak'
+                                      }">Status Permohonan Merek</span>
+                                <span class="text-sm font-black mt-0.5 block"
+                                      :class="{
+                                          'text-emerald-700': getHkiStatusCategory(selectedItem) === 'terdaftar',
+                                          'text-amber-800': getHkiStatusCategory(selectedItem) === 'proses',
+                                          'text-rose-700': getHkiStatusCategory(selectedItem) === 'ditolak'
+                                      }"
+                                      x-text="selectedItem.status_permohonan_merek"></span>
                             </div>
                         </div>
                     </div>
@@ -604,11 +694,12 @@
                             </div>
 
                             <div class="flex items-center" x-show="selectedItem.tanda_daftar_file.has_file">
-                                <a :href="selectedItem.tanda_daftar_file.original_url" target="_blank" rel="noopener"
-                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition-all duration-200 hover:scale-[1.02] active:scale-95">
+                                <button type="button"
+                                    @click="handleProtectedAction('Buka Tautan Tanda Daftar', selectedItem.tanda_daftar_file.original_url)"
+                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition-all duration-200 hover:scale-[1.02] active:scale-95 cursor-pointer">
                                     <i class="bi bi-box-arrow-up-right"></i>
                                     <span>Buka Tautan Tanda Daftar</span>
-                                </a>
+                                </button>
                             </div>
                         </div>
 
@@ -638,11 +729,12 @@
                                     <i class="bi bi-cloud-arrow-down-fill text-sm"></i>
                                     <span>Download Sertifikat</span>
                                 </button>
-                                <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
-                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
+                                <button type="button"
+                                    @click="handleProtectedAction('Buka Google Drive', selectedItem.sertifikat_file.original_url)"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
                                     <i class="bi bi-box-arrow-up-right text-indigo-600"></i>
                                     <span>Buka Google Drive</span>
-                                </a>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -707,10 +799,11 @@
                                         class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 shadow-md">
                                         <i class="bi bi-cloud-arrow-down-fill text-sm"></i> Download File
                                     </button>
-                                    <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
-                                        class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5">
+                                    <button type="button"
+                                        @click="handleProtectedAction('Layar Penuh', selectedItem.sertifikat_file.original_url)"
+                                        class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
                                         <i class="bi bi-box-arrow-up-right"></i> Layar Penuh
-                                    </a>
+                                    </button>
                                 </div>
                             </div>
 
@@ -826,8 +919,9 @@
                                 <i class="bi bi-whatsapp"></i>
                                 <span>Bagikan</span>
                             </a>
-                            <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase border shadow-sm"
+                                 :class="getHalalStatusBadgeClass(selectedItem)">
+                                <span class="w-2 h-2 rounded-full" :class="getHalalStatusDotClass(selectedItem)"></span>
                                 <span x-text="selectedItem.status"></span>
                             </div>
                         </div>
@@ -896,13 +990,38 @@
                             </div>
                         </div>
 
-                        <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 flex items-start gap-3">
-                            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                                <i class="bi bi-check-circle-fill"></i>
+                        <div class="p-4 rounded-2xl border flex items-start gap-3"
+                             :class="{
+                                 'bg-emerald-50/50 border-emerald-200/70': getHalalStatusCategory(selectedItem) === 'terbit',
+                                 'bg-amber-50/70 border-amber-300/80': getHalalStatusCategory(selectedItem) === 'proses',
+                                 'bg-rose-50/60 border-rose-200/80': getHalalStatusCategory(selectedItem) === 'ditolak'
+                             }">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                 :class="{
+                                     'bg-emerald-100 text-emerald-700': getHalalStatusCategory(selectedItem) === 'terbit',
+                                     'bg-amber-100 text-amber-800': getHalalStatusCategory(selectedItem) === 'proses',
+                                     'bg-rose-100 text-rose-700': getHalalStatusCategory(selectedItem) === 'ditolak'
+                                 }">
+                                <i :class="{
+                                    'bi bi-check-circle-fill': getHalalStatusCategory(selectedItem) === 'terbit',
+                                    'bi bi-hourglass-split': getHalalStatusCategory(selectedItem) === 'proses',
+                                    'bi bi-x-circle-fill': getHalalStatusCategory(selectedItem) === 'ditolak'
+                                }"></i>
                             </div>
                             <div class="min-w-0">
-                                <span class="text-[10px] font-extrabold text-emerald-600/80 uppercase tracking-wider block">Status Sertifikasi</span>
-                                <span class="text-sm font-black text-emerald-700 mt-0.5 block" x-text="selectedItem.status"></span>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider block"
+                                      :class="{
+                                          'text-emerald-600/80': getHalalStatusCategory(selectedItem) === 'terbit',
+                                          'text-amber-700/90': getHalalStatusCategory(selectedItem) === 'proses',
+                                          'text-rose-600/85': getHalalStatusCategory(selectedItem) === 'ditolak'
+                                      }">Status Sertifikasi</span>
+                                <span class="text-sm font-black mt-0.5 block"
+                                      :class="{
+                                          'text-emerald-700': getHalalStatusCategory(selectedItem) === 'terbit',
+                                          'text-amber-800': getHalalStatusCategory(selectedItem) === 'proses',
+                                          'text-rose-700': getHalalStatusCategory(selectedItem) === 'ditolak'
+                                      }"
+                                      x-text="selectedItem.status"></span>
                             </div>
                         </div>
 
@@ -956,10 +1075,11 @@
                                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-md shadow-emerald-600/20 hover:scale-[1.02] active:scale-95">
                                 <i class="bi bi-cloud-arrow-down-fill text-sm"></i> Download Sertifikat Halal
                             </button>
-                            <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
-                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
+                            <button type="button"
+                                @click="handleProtectedAction('Buka Google Drive', selectedItem.sertifikat_file.original_url)"
+                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
                                 <i class="bi bi-box-arrow-up-right text-emerald-600"></i> Buka Google Drive
-                            </a>
+                            </button>
                         </div>
                     </div>
 
@@ -1017,10 +1137,11 @@
                                         class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 shadow-md">
                                         <i class="bi bi-cloud-arrow-down-fill text-sm"></i> Download File
                                     </button>
-                                    <a :href="selectedItem.sertifikat_file.original_url" target="_blank" rel="noopener"
-                                        class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5">
+                                    <button type="button"
+                                        @click="handleProtectedAction('Layar Penuh', selectedItem.sertifikat_file.original_url)"
+                                        class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
                                         <i class="bi bi-box-arrow-up-right"></i> Layar Penuh
-                                    </a>
+                                    </button>
                                 </div>
                             </div>
 
@@ -1172,7 +1293,7 @@
                         <span x-text="isSubmittingSkl ? 'Mengirim Penilaian...' : 'Kirim Penilaian'"></span>
                     </button>
                     <p class="text-[11px] text-center text-slate-400 font-medium">
-                        Survei ini cukup diisi 1 kali. Setelah dikirim, berkas sertifikat akan otomatis dilanjutkan.
+                        Survei ini cukup diisi 1 kali pada kunjungan ini. Setelah dikirim, tautan atau berkas akan otomatis dilanjutkan.
                     </p>
                 </div>
             </div>
@@ -1239,6 +1360,65 @@
                 isAnalyzingValidity: false,
                 adminWa: '{{ $adminWaFormatted ?? "6285655480223" }}',
                 gasProxyUrl: @json($gasProxyUrl ?? ''),
+
+                getHkiStatusCategory(item) {
+                    if (!item) return 'terdaftar';
+                    if (item.status_category) return item.status_category;
+                    const s = String(item.status_permohonan_merek || '(TM) Didaftar').toLowerCase().trim();
+                    if (s.includes('ditolak') || s.includes('ditarik') || s.includes('dihapus') || s.includes('batal') || s.includes('gugur')) {
+                        return 'ditolak';
+                    }
+                    if (
+                        !s.includes('untuk didaftar') &&
+                        !s.includes('proses') &&
+                        !s.includes('belum') &&
+                        (s.includes('didaftar') || s.includes('terdaftar') || s.includes('terbit') || s.includes('sertifikasi') || s.includes('disetujui') || s.includes('selesai'))
+                    ) {
+                        return 'terdaftar';
+                    }
+                    return 'proses';
+                },
+
+                getHkiStatusBadgeClass(item) {
+                    const cat = this.getHkiStatusCategory(item);
+                    if (cat === 'terdaftar') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                    if (cat === 'ditolak') return 'bg-rose-100 text-rose-700 border-rose-200';
+                    return 'bg-amber-100 text-amber-800 border-amber-300';
+                },
+
+                getHkiStatusDotClass(item) {
+                    const cat = this.getHkiStatusCategory(item);
+                    if (cat === 'terdaftar') return 'bg-emerald-500';
+                    if (cat === 'ditolak') return 'bg-rose-500';
+                    return 'bg-amber-500 animate-pulse';
+                },
+
+                getHalalStatusCategory(item) {
+                    if (!item) return 'terbit';
+                    if (item.status_category) return item.status_category;
+                    const s = String(item.status || 'Terbit').toLowerCase().trim();
+                    if (s.includes('ditolak') || s.includes('batal') || s.includes('dicabut')) {
+                        return 'ditolak';
+                    }
+                    if (!s.includes('proses') && !s.includes('belum') && (s.includes('terbit') || s.includes('sertifikasi') || s.includes('terdaftar') || s.includes('disetujui') || s.includes('selesai'))) {
+                        return 'terbit';
+                    }
+                    return 'proses';
+                },
+
+                getHalalStatusBadgeClass(item) {
+                    const cat = this.getHalalStatusCategory(item);
+                    if (cat === 'terbit') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                    if (cat === 'ditolak') return 'bg-rose-100 text-rose-700 border-rose-200';
+                    return 'bg-amber-100 text-amber-800 border-amber-300';
+                },
+
+                getHalalStatusDotClass(item) {
+                    const cat = this.getHalalStatusCategory(item);
+                    if (cat === 'terbit') return 'bg-emerald-500';
+                    if (cat === 'ditolak') return 'bg-rose-500';
+                    return 'bg-amber-500 animate-pulse';
+                },
 
                 // State Modal Survei Kepuasan Layanan (SKL)
                 showSklModal: false,
@@ -1724,10 +1904,8 @@
 
                 hasSubmittedSklRecently() {
                     try {
-                        const ts = parseInt(localStorage.getItem('ikmjuara_skl_submitted_at') || '0', 10);
-                        if (!ts) return false;
-                        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-                        return (Date.now() - ts) < thirtyDaysMs;
+                        const ts = parseInt(sessionStorage.getItem('ikmjuara_skl_session_done') || '0', 10);
+                        return ts > 0;
                     } catch (e) {
                         return false;
                     }
@@ -1756,7 +1934,10 @@
                     if (action.actionType === 'Cetak Sertifikat') {
                         this.printRenderedPdf();
                     } else if (action.downloadUrl) {
-                        window.open(action.downloadUrl, '_blank', 'noopener');
+                        const win = window.open(action.downloadUrl, '_blank', 'noopener');
+                        if (!win) {
+                            window.location.href = action.downloadUrl;
+                        }
                     }
                 },
 
@@ -1803,7 +1984,7 @@
                         }
 
                         try {
-                            localStorage.setItem('ikmjuara_skl_submitted_at', String(Date.now()));
+                            sessionStorage.setItem('ikmjuara_skl_session_done', String(Date.now()));
                         } catch (e) {}
 
                         const actionToRun = this.pendingSklAction;

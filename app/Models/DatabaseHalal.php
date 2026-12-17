@@ -31,7 +31,143 @@ class DatabaseHalal extends Model
         'formatted_tanggal_sertifikat',
         'iso_tanggal_daftar',
         'iso_tanggal_sertifikat',
+        'status_category',
     ];
+
+    public static function classifyStatus(?string $status): string
+    {
+        $s = mb_strtolower(trim((string) ($status ?: 'Terbit')));
+
+        if (
+            str_contains($s, 'ditolak') ||
+            str_contains($s, 'batal') ||
+            str_contains($s, 'dicabut')
+        ) {
+            return 'ditolak';
+        }
+
+        if (
+            !str_contains($s, 'proses') &&
+            !str_contains($s, 'belum') &&
+            (
+                str_contains($s, 'terbit') ||
+                str_contains($s, 'sertifikasi') ||
+                str_contains($s, 'terdaftar') ||
+                str_contains($s, 'disetujui') ||
+                str_contains($s, 'selesai')
+            )
+        ) {
+            return 'terbit';
+        }
+
+        return 'proses';
+    }
+
+    public function getStatusCategoryAttribute(): string
+    {
+        return self::classifyStatus($this->status);
+    }
+
+    public function scopeApplyStatusFilter($query, ?string $category)
+    {
+        $cat = strtolower(trim((string) $category));
+        if ($cat === 'terdaftar') {
+            $cat = 'terbit';
+        }
+        if (!in_array($cat, ['terbit', 'proses', 'ditolak'], true)) {
+            return $query;
+        }
+
+        $likeOp = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+
+        if ($cat === 'ditolak') {
+            return $query->where(function ($q) use ($likeOp) {
+                $q->where('status', $likeOp, '%ditolak%')
+                  ->orWhere('status', $likeOp, '%batal%')
+                  ->orWhere('status', $likeOp, '%dicabut%');
+            });
+        }
+
+        if ($cat === 'terbit') {
+            return $query->where(function ($q) use ($likeOp) {
+                $q->whereNull('status')
+                  ->orWhere('status', '=', '')
+                  ->orWhere(function ($sub) use ($likeOp) {
+                      $sub->where(function ($pos) use ($likeOp) {
+                          $pos->where('status', $likeOp, '%terbit%')
+                              ->orWhere('status', $likeOp, '%sertifikasi%')
+                              ->orWhere('status', $likeOp, '%terdaftar%')
+                              ->orWhere('status', $likeOp, '%disetujui%')
+                              ->orWhere('status', $likeOp, '%selesai%');
+                      })
+                      ->where('status', 'NOT ' . $likeOp, '%proses%')
+                      ->where('status', 'NOT ' . $likeOp, '%belum%')
+                      ->where('status', 'NOT ' . $likeOp, '%ditolak%');
+                  });
+            });
+        }
+
+        return $query->whereNotNull('status')
+            ->where('status', '!=', '')
+            ->where('status', 'NOT ' . $likeOp, '%ditolak%')
+            ->where('status', 'NOT ' . $likeOp, '%batal%')
+            ->where('status', 'NOT ' . $likeOp, '%dicabut%')
+            ->where(function ($q) use ($likeOp) {
+                $q->where('status', $likeOp, '%proses%')
+                  ->orWhere('status', $likeOp, '%belum%')
+                  ->orWhere(function ($notPub) use ($likeOp) {
+                      $notPub->where('status', 'NOT ' . $likeOp, '%terbit%')
+                             ->where('status', 'NOT ' . $likeOp, '%sertifikasi%')
+                             ->where('status', 'NOT ' . $likeOp, '%terdaftar%')
+                             ->where('status', 'NOT ' . $likeOp, '%disetujui%')
+                             ->where('status', 'NOT ' . $likeOp, '%selesai%');
+                  });
+            });
+    }
+
+    public function scopeApplySearch($query, ?string $search)
+    {
+        $trimmed = trim((string) $search);
+        if ($trimmed === '') {
+            return $query;
+        }
+
+        $likeOp = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+        $tokens = preg_split('/\s+/u', $trimmed, -1, PREG_SPLIT_NO_EMPTY) ?: [$trimmed];
+
+        foreach ($tokens as $token) {
+            $lower = mb_strtolower($token);
+            $query->where(function ($q) use ($token, $lower, $likeOp) {
+                $q->where('nama_pu', $likeOp, "%{$token}%")
+                  ->orWhere('nik', $likeOp, "%{$token}%")
+                  ->orWhere('nib', $likeOp, "%{$token}%")
+                  ->orWhere('no_daftar', $likeOp, "%{$token}%")
+                  ->orWhere('merk_dagang', $likeOp, "%{$token}%")
+                  ->orWhere('no_sertifikat', $likeOp, "%{$token}%")
+                  ->orWhere('nama_fasilitator', $likeOp, "%{$token}%")
+                  ->orWhere('jenis_produk', $likeOp, "%{$token}%")
+                  ->orWhere('status', $likeOp, "%{$token}%")
+                  ->orWhere('tanggal_daftar', $likeOp, "%{$token}%")
+                  ->orWhere('tanggal_sertifikat', $likeOp, "%{$token}%")
+                  ->orWhere('link_sertifikat_halal', $likeOp, "%{$token}%");
+
+                if ($lower === 'proses') {
+                    $q->orWhere(fn($sub) => $sub->applyStatusFilter('proses'));
+                } elseif (in_array($lower, ['terbit', 'terdaftar', 'sertifikat'], true)) {
+                    $q->orWhere(fn($sub) => $sub->applyStatusFilter('terbit'));
+                } elseif ($lower === 'ditolak') {
+                    $q->orWhere(fn($sub) => $sub->applyStatusFilter('ditolak'));
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    public function scopeOrderNewestFirst($query)
+    {
+        return $query->orderByDesc('created_at')->orderByDesc('id');
+    }
 
     public function getFormattedTanggalDaftarAttribute()
     {

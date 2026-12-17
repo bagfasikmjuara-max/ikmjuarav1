@@ -11,27 +11,28 @@ use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 class DatabaseHkiExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize
 {
     protected $search;
+    protected $statusFilter;
+    protected $ids;
+    protected $rowNumber = 0;
 
-    public function __construct($search = null)
+    public function __construct($search = null, $statusFilter = null, array $ids = [])
     {
         $this->search = $search;
+        $this->statusFilter = $statusFilter;
+        $this->ids = array_values(array_filter(array_map('intval', $ids)));
     }
 
     public function collection()
     {
         $query = DatabaseHkiMerek::query();
-        if ($this->search) {
-            $search = $this->search;
-            $query->where(function($q) use ($search) {
-                $q->where('merek', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%")
-                  ->orWhere('nib', 'like', "%{$search}%")
-                  ->orWhere('nomor_transaksi', 'like', "%{$search}%")
-                  ->orWhere('nomor_permohonan', 'like', "%{$search}%")
-                  ->orWhere('tipe_permohonan', 'like', "%{$search}%");
-            });
+
+        if (!empty($this->ids)) {
+            $query->whereIn('id', $this->ids);
+        } else {
+            $query->applySearch($this->search)->applyStatusFilter($this->statusFilter);
         }
-        return $query->orderBy('created_at', 'desc')->get();
+
+        return $query->orderNewestFirst()->get();
     }
 
     public function headings(): array
@@ -53,11 +54,10 @@ class DatabaseHkiExport implements FromCollection, WithHeadings, WithMapping, Sh
 
     public function map($row): array
     {
-        static $no = 0;
-        $no++;
+        $this->rowNumber++;
 
         return [
-            $no,
+            $this->rowNumber,
             $row->nik ?: '-',
             $row->nib ?: '-',
             $row->nomor_transaksi ?: '-',

@@ -11,29 +11,28 @@ use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 class DatabaseHalalExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize
 {
     protected $search;
+    protected $statusFilter;
+    protected $ids;
+    protected $rowNumber = 0;
 
-    public function __construct($search = null)
+    public function __construct($search = null, $statusFilter = null, array $ids = [])
     {
         $this->search = $search;
+        $this->statusFilter = $statusFilter;
+        $this->ids = array_values(array_filter(array_map('intval', $ids)));
     }
 
     public function collection()
     {
         $query = DatabaseHalal::query();
-        if ($this->search) {
-            $search = $this->search;
-            $query->where(function($q) use ($search) {
-                $q->where('nama_pu', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%")
-                  ->orWhere('nib', 'like', "%{$search}%")
-                  ->orWhere('no_daftar', 'like', "%{$search}%")
-                  ->orWhere('merk_dagang', 'like', "%{$search}%")
-                  ->orWhere('no_sertifikat', 'like', "%{$search}%")
-                  ->orWhere('nama_fasilitator', 'like', "%{$search}%")
-                  ->orWhere('jenis_produk', 'like', "%{$search}%");
-            });
+
+        if (!empty($this->ids)) {
+            $query->whereIn('id', $this->ids);
+        } else {
+            $query->applySearch($this->search)->applyStatusFilter($this->statusFilter);
         }
-        return $query->orderBy('created_at', 'desc')->get();
+
+        return $query->orderNewestFirst()->get();
     }
 
     public function headings(): array
@@ -57,11 +56,10 @@ class DatabaseHalalExport implements FromCollection, WithHeadings, WithMapping, 
 
     public function map($row): array
     {
-        static $no = 0;
-        $no++;
+        $this->rowNumber++;
 
         return [
-            $no,
+            $this->rowNumber,
             $row->nik ?: '-',
             $row->nib ?: '-',
             $row->no_daftar ?: '-',

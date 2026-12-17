@@ -429,6 +429,8 @@ Route::middleware(['dukungan'])->prefix('dukungan')->name('dukungan.')->group(fu
     Route::post('/legalitas/database/halal/store', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseHalalStore'])->name('legalitas.database.halal.store');
     Route::post('/legalitas/database/halal/update/{id}', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseHalalUpdate'])->name('legalitas.database.halal.update');
     Route::delete('/legalitas/database/halal/destroy/{id}', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseHalalDestroy'])->name('legalitas.database.halal.destroy');
+    Route::post('/legalitas/database/bulk-destroy', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseBulkDestroy'])->name('legalitas.database.bulk_destroy');
+    Route::post('/legalitas/database/bulk-status', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseBulkStatus'])->name('legalitas.database.bulk_status');
     Route::post('/legalitas/database/update/{id}', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseUpdate'])->name('legalitas.database.update');
     Route::get('/legalitas/database/export', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseExport'])->name('legalitas.database.export');
     Route::get('/legalitas/database/template', [App\Http\Controllers\Dukungan\DukunganController::class, 'legalitasDatabaseTemplate'])->name('legalitas.database.template');

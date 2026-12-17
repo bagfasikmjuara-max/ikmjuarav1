@@ -867,40 +867,45 @@ class DukunganController extends Controller
     public function legalitasDatabase(Request $request)
     {
         $activeTab = $request->query('tab', 'hki');
-        if (!in_array($activeTab, ['hki', 'halal'])) {
+        if (!in_array($activeTab, ['hki', 'halal'], true)) {
             $activeTab = 'hki';
         }
 
-        $search = trim($request->query('search'));
+        $search = trim((string) $request->query('search', ''));
+        $statusFilter = strtolower(trim((string) $request->query('status_filter', '')));
 
         if ($activeTab === 'halal') {
-            $query = DatabaseHalal::query();
-            if ($search) {
-                $query->where(function($q) use ($search) {
-                    $q->where('nama_pu', 'like', "%{$search}%")
-                      ->orWhere('nik', 'like', "%{$search}%")
-                      ->orWhere('nib', 'like', "%{$search}%")
-                      ->orWhere('no_daftar', 'like', "%{$search}%")
-                      ->orWhere('merk_dagang', 'like', "%{$search}%")
-                      ->orWhere('no_sertifikat', 'like', "%{$search}%")
-                      ->orWhere('nama_fasilitator', 'like', "%{$search}%")
-                      ->orWhere('jenis_produk', 'like', "%{$search}%");
-                });
-            }
-            $items = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
+            $baseSearchQuery = DatabaseHalal::query()->applySearch($search);
+            $statusCounts = [
+                'all' => (clone $baseSearchQuery)->count(),
+                'terbit' => (clone $baseSearchQuery)->applyStatusFilter('terbit')->count(),
+                'proses' => (clone $baseSearchQuery)->applyStatusFilter('proses')->count(),
+                'ditolak' => (clone $baseSearchQuery)->applyStatusFilter('ditolak')->count(),
+            ];
+
+            $query = (clone $baseSearchQuery)->applyStatusFilter($statusFilter);
+            $allMatchingIds = (clone $query)->orderNewestFirst()->pluck('id')->values();
+            $items = $query->orderNewestFirst()->paginate(15)->withQueryString();
+
+            $otherTabMatchCount = $search !== ''
+                ? DatabaseHkiMerek::query()->applySearch($search)->count()
+                : 0;
         } else {
-            $query = DatabaseHkiMerek::query();
-            if ($search) {
-                $query->where(function($q) use ($search) {
-                    $q->where('merek', 'like', "%{$search}%")
-                      ->orWhere('nik', 'like', "%{$search}%")
-                      ->orWhere('nib', 'like', "%{$search}%")
-                      ->orWhere('nomor_transaksi', 'like', "%{$search}%")
-                      ->orWhere('nomor_permohonan', 'like', "%{$search}%")
-                      ->orWhere('tipe_permohonan', 'like', "%{$search}%");
-                });
-            }
-            $items = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
+            $baseSearchQuery = DatabaseHkiMerek::query()->applySearch($search);
+            $statusCounts = [
+                'all' => (clone $baseSearchQuery)->count(),
+                'terdaftar' => (clone $baseSearchQuery)->applyStatusFilter('terdaftar')->count(),
+                'proses' => (clone $baseSearchQuery)->applyStatusFilter('proses')->count(),
+                'ditolak' => (clone $baseSearchQuery)->applyStatusFilter('ditolak')->count(),
+            ];
+
+            $query = (clone $baseSearchQuery)->applyStatusFilter($statusFilter);
+            $allMatchingIds = (clone $query)->orderNewestFirst()->pluck('id')->values();
+            $items = $query->orderNewestFirst()->paginate(15)->withQueryString();
+
+            $otherTabMatchCount = $search !== ''
+                ? DatabaseHalal::query()->applySearch($search)->count()
+                : 0;
         }
 
         $countHkiTotal = DatabaseHkiMerek::count();
@@ -910,6 +915,10 @@ class DukunganController extends Controller
         return view('admin.legalitas_database', compact(
             'items',
             'activeTab',
+            'statusFilter',
+            'statusCounts',
+            'allMatchingIds',
+            'otherTabMatchCount',
             'countHkiTotal',
             'countHalalTotal',
             'kecamatanList'
@@ -1050,6 +1059,66 @@ class DukunganController extends Controller
         return redirect()->route('dukungan.legalitas.database', ['tab' => 'halal'])->with('success', 'Data Sertifikat Halal "' . $namaPu . '" berhasil dihapus!');
     }
 
+    public function legalitasDatabaseBulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'tab' => 'required|in:hki,halal',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $tab = $validated['tab'];
+
+        if ($tab === 'halal') {
+            $deleted = DatabaseHalal::whereIn('id', $ids)->delete();
+            $label = 'Sertifikat Halal';
+        } else {
+            $deleted = DatabaseHkiMerek::whereIn('id', $ids)->delete();
+            $label = 'HKI Merek';
+        }
+
+        return redirect()->route('dukungan.legalitas.database', array_filter([
+            'tab' => $tab,
+            'search' => $request->input('search'),
+            'status_filter' => $request->input('status_filter'),
+        ]))->with('success', "Berhasil menghapus {$deleted} data {$label} yang dipilih!");
+    }
+
+    public function legalitasDatabaseBulkStatus(Request $request)
+    {
+        $validated = $request->validate([
+            'tab' => 'required|in:hki,halal',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+            'new_status' => 'required|string|max:255',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $tab = $validated['tab'];
+        $newStatus = trim($validated['new_status']);
+
+        if ($tab === 'halal') {
+            $updated = DatabaseHalal::whereIn('id', $ids)->update([
+                'status' => $newStatus,
+                'updated_at' => now(),
+            ]);
+            $label = 'Sertifikat Halal';
+        } else {
+            $updated = DatabaseHkiMerek::whereIn('id', $ids)->update([
+                'status_permohonan_merek' => $newStatus,
+                'updated_at' => now(),
+            ]);
+            $label = 'HKI Merek';
+        }
+
+        return redirect()->route('dukungan.legalitas.database', array_filter([
+            'tab' => $tab,
+            'search' => $request->input('search'),
+            'status_filter' => $request->input('status_filter'),
+        ]))->with('success', "Berhasil memperbarui status {$updated} data {$label} menjadi \"{$newStatus}\"!");
+    }
+
     public function legalitasSearchDatabaseAuto(Request $request)
     {
         $nik = trim($request->query('nik', ''));
@@ -1065,8 +1134,10 @@ class DukunganController extends Controller
             ]);
         }
 
+        $likeOp = DB::getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+
         $halalQuery = DatabaseHalal::query();
-        $halalQuery->where(function($q) use ($nik, $nib, $queryText) {
+        $halalQuery->where(function($q) use ($nik, $nib, $queryText, $likeOp) {
             if (!empty($nik)) {
                 $q->orWhere('nik', $nik);
             }
@@ -1074,14 +1145,14 @@ class DukunganController extends Controller
                 $q->orWhere('nib', $nib);
             }
             if (!empty($queryText)) {
-                $q->orWhere('nama_pu', 'like', "%{$queryText}%")
-                  ->orWhere('merk_dagang', 'like', "%{$queryText}%");
+                $q->orWhere('nama_pu', $likeOp, "%{$queryText}%")
+                  ->orWhere('merk_dagang', $likeOp, "%{$queryText}%");
             }
         });
-        $halalMatches = $halalQuery->orderBy('created_at', 'desc')->get();
+        $halalMatches = $halalQuery->orderNewestFirst()->get();
 
         $hkiQuery = DatabaseHkiMerek::query();
-        $hkiQuery->where(function($q) use ($nik, $nib, $queryText) {
+        $hkiQuery->where(function($q) use ($nik, $nib, $queryText, $likeOp) {
             if (!empty($nik)) {
                 $q->orWhere('nik', $nik);
             }
@@ -1089,10 +1160,10 @@ class DukunganController extends Controller
                 $q->orWhere('nib', $nib);
             }
             if (!empty($queryText)) {
-                $q->orWhere('merek', 'like', "%{$queryText}%");
+                $q->orWhere('merek', $likeOp, "%{$queryText}%");
             }
         });
-        $hkiMatches = $hkiQuery->orderBy('created_at', 'desc')->get();
+        $hkiMatches = $hkiQuery->orderNewestFirst()->get();
 
         return response()->json([
             'success' => true,
@@ -1107,13 +1178,24 @@ class DukunganController extends Controller
     {
         $tab = $request->query('tab', 'hki');
         $search = $request->query('search');
+        $statusFilter = $request->query('status_filter');
+        $rawIds = $request->query('ids', '');
+
+        $ids = [];
+        if (is_array($rawIds)) {
+            $ids = array_values(array_filter(array_map('intval', $rawIds)));
+        } elseif (is_string($rawIds) && trim($rawIds) !== '') {
+            $ids = array_values(array_filter(array_map('intval', explode(',', $rawIds))));
+        }
+
+        $suffix = !empty($ids) ? '_Tertanda_' . count($ids) . 'Data_' : '_';
 
         if ($tab === 'halal') {
-            $filename = 'Database_Sertifikat_Halal_IKM_Madiun_' . date('Ymd_His') . '.xlsx';
-            return Excel::download(new \App\Exports\DatabaseHalalExport($search), $filename);
+            $filename = 'Database_Sertifikat_Halal_IKM_Madiun' . $suffix . date('Ymd_His') . '.xlsx';
+            return Excel::download(new \App\Exports\DatabaseHalalExport($search, $statusFilter, $ids), $filename);
         } else {
-            $filename = 'Database_HKI_Merek_IKM_Madiun_' . date('Ymd_His') . '.xlsx';
-            return Excel::download(new \App\Exports\DatabaseHkiExport($search), $filename);
+            $filename = 'Database_HKI_Merek_IKM_Madiun' . $suffix . date('Ymd_His') . '.xlsx';
+            return Excel::download(new \App\Exports\DatabaseHkiExport($search, $statusFilter, $ids), $filename);
         }
     }
 

@@ -402,10 +402,70 @@ class DashboardIkmJuaraController extends Controller
         $adminWaFormatted = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminWaNumber));
         $gasProxyUrl = trim((string) env('GDRIVE_GAS_PROXY_URL', ''));
 
-        return view('dashboard_cek_fasilitasi', compact('adminWaNumber', 'adminWaFormatted', 'gasProxyUrl'));
+        return view('dashboard_cek_fasilitasi', compact(
+            'adminWaNumber',
+            'adminWaFormatted',
+            'gasProxyUrl'
+        ));
     }
 
-    // API PENCARIAN FASILITASI HKI MEREK & SERTIFIKAT HALAL (HANYA MENAMPILKAN DATA YANG DICARI)
+    private function formatPublicHkiItem(DatabaseHkiMerek $item): array
+    {
+        $tandaDaftarFile = $this->parseDocumentLink($item->link_tanda_daftar);
+        $sertifikatFile = $this->parseDocumentLink($item->link_sertifikat_merek);
+        $sertifikatFile['proxy_url'] = $sertifikatFile['has_file']
+            ? route('api.cek-fasilitasi.pdf-proxy', ['type' => 'hki', 'id' => $item->id])
+            : null;
+
+        $statusText = $item->status_permohonan_merek ?: '(TM) Didaftar';
+
+        return [
+            'id' => $item->id,
+            'nomor_transaksi' => $item->nomor_transaksi ?: '-',
+            'nomor_permohonan' => $item->nomor_permohonan ?: '-',
+            'nomor_pendaftaran' => $item->nomor_pendaftaran ?: null,
+            'tanggal_penerimaan' => $item->tanggal_penerimaan ?: null,
+            'tanggal_berakhir' => $item->tanggal_berakhir ?: null,
+            'masa_berlaku_info' => $this->formatMasaBerlaku($item->tanggal_berakhir),
+            'merek' => $item->merek ?: '-',
+            'kelas' => $item->kelas ?: '-',
+            'tipe_permohonan' => $item->tipe_permohonan ?: 'Merek Dagang',
+            'status_permohonan_merek' => $statusText,
+            'status_category' => DatabaseHkiMerek::classifyStatus($statusText),
+            'link_tanda_daftar' => $tandaDaftarFile['original_url'],
+            'tanda_daftar_file' => $tandaDaftarFile,
+            'link_sertifikat_merek' => $sertifikatFile['original_url'],
+            'sertifikat_file' => $sertifikatFile,
+        ];
+    }
+
+    private function formatPublicHalalItem(DatabaseHalal $item): array
+    {
+        $sertifikatFile = $this->parseDocumentLink($item->link_sertifikat_halal);
+        $sertifikatFile['proxy_url'] = $sertifikatFile['has_file']
+            ? route('api.cek-fasilitasi.pdf-proxy', ['type' => 'halal', 'id' => $item->id])
+            : null;
+
+        $statusText = $item->status ?: 'Terbit';
+
+        return [
+            'id' => $item->id,
+            'no_daftar' => $item->no_daftar ?: '-',
+            'no_sertifikat' => $item->no_sertifikat ?: '-',
+            'nama_pu' => $item->nama_pu ?: '-',
+            'merk_dagang' => $item->merk_dagang ?: '-',
+            'jenis_produk' => $item->jenis_produk ?: '-',
+            'tanggal_daftar' => $item->formatted_tanggal_daftar ?: '-',
+            'tanggal_sertifikat' => $item->formatted_tanggal_sertifikat ?: '-',
+            'status' => $statusText,
+            'status_category' => DatabaseHalal::classifyStatus($statusText),
+            'nama_fasilitator' => $item->nama_fasilitator ?: '-',
+            'link_sertifikat_halal' => $sertifikatFile['original_url'],
+            'sertifikat_file' => $sertifikatFile,
+        ];
+    }
+
+    // API PENCARIAN FASILITASI HKI MEREK & SERTIFIKAT HALAL
     public function apiCekFasilitasi(Request $request)
     {
         $type = strtolower(trim($request->query('type', 'hki')));
@@ -420,39 +480,32 @@ class DashboardIkmJuaraController extends Controller
         }
 
         $likeOp = DB::getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+        $tokens = preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [$q];
 
         if ($type === 'halal') {
-            $results = DatabaseHalal::where(function ($query) use ($q, $likeOp) {
-                $query->where('no_daftar', $likeOp, "%{$q}%")
-                    ->orWhere('no_sertifikat', $likeOp, "%{$q}%")
-                    ->orWhere('nama_pu', $likeOp, "%{$q}%")
-                    ->orWhere('merk_dagang', $likeOp, "%{$q}%");
-            })
-            ->orderByDesc('id')
-            ->limit(25)
-            ->get();
+            $halalQuery = DatabaseHalal::query();
+            foreach ($tokens as $token) {
+                $lower = mb_strtolower($token);
+                $halalQuery->where(function ($query) use ($token, $lower, $likeOp) {
+                    $query->where('no_daftar', $likeOp, "%{$token}%")
+                        ->orWhere('no_sertifikat', $likeOp, "%{$token}%")
+                        ->orWhere('nama_pu', $likeOp, "%{$token}%")
+                        ->orWhere('merk_dagang', $likeOp, "%{$token}%")
+                        ->orWhere('jenis_produk', $likeOp, "%{$token}%")
+                        ->orWhere('status', $likeOp, "%{$token}%");
 
-            $formatted = $results->map(function ($item) {
-                $sertifikatFile = $this->parseDocumentLink($item->link_sertifikat_halal);
-                $sertifikatFile['proxy_url'] = $sertifikatFile['has_file']
-                    ? route('api.cek-fasilitasi.pdf-proxy', ['type' => 'halal', 'id' => $item->id])
-                    : null;
+                    if ($lower === 'proses') {
+                        $query->orWhere(fn($sub) => $sub->applyStatusFilter('proses'));
+                    } elseif (in_array($lower, ['terbit', 'terdaftar'], true)) {
+                        $query->orWhere(fn($sub) => $sub->applyStatusFilter('terbit'));
+                    } elseif ($lower === 'ditolak') {
+                        $query->orWhere(fn($sub) => $sub->applyStatusFilter('ditolak'));
+                    }
+                });
+            }
 
-                return [
-                    'id' => $item->id,
-                    'no_daftar' => $item->no_daftar ?: '-',
-                    'no_sertifikat' => $item->no_sertifikat ?: '-',
-                    'nama_pu' => $item->nama_pu ?: '-',
-                    'merk_dagang' => $item->merk_dagang ?: '-',
-                    'jenis_produk' => $item->jenis_produk ?: '-',
-                    'tanggal_daftar' => $item->formatted_tanggal_daftar ?: '-',
-                    'tanggal_sertifikat' => $item->formatted_tanggal_sertifikat ?: '-',
-                    'status' => $item->status ?: '-',
-                    'nama_fasilitator' => $item->nama_fasilitator ?: '-',
-                    'link_sertifikat_halal' => $sertifikatFile['original_url'],
-                    'sertifikat_file' => $sertifikatFile,
-                ];
-            });
+            $results = $halalQuery->orderNewestFirst()->limit(30)->get();
+            $formatted = $results->map(fn($item) => $this->formatPublicHalalItem($item));
 
             return response()->json([
                 'success' => true,
@@ -466,41 +519,30 @@ class DashboardIkmJuaraController extends Controller
         $this->ensureHkiValidityColumns();
 
         // Default: HKI Merek
-        $results = DatabaseHkiMerek::where(function ($query) use ($q, $likeOp) {
-            $query->where('nomor_transaksi', $likeOp, "%{$q}%")
-                ->orWhere('nomor_permohonan', $likeOp, "%{$q}%")
-                ->orWhere('nomor_pendaftaran', $likeOp, "%{$q}%")
-                ->orWhere('merek', $likeOp, "%{$q}%");
-        })
-        ->orderByDesc('id')
-        ->limit(25)
-        ->get();
+        $hkiQuery = DatabaseHkiMerek::query();
+        foreach ($tokens as $token) {
+            $lower = mb_strtolower($token);
+            $hkiQuery->where(function ($query) use ($token, $lower, $likeOp) {
+                $query->where('nomor_transaksi', $likeOp, "%{$token}%")
+                    ->orWhere('nomor_permohonan', $likeOp, "%{$token}%")
+                    ->orWhere('nomor_pendaftaran', $likeOp, "%{$token}%")
+                    ->orWhere('merek', $likeOp, "%{$token}%")
+                    ->orWhere('kelas', $likeOp, "%{$token}%")
+                    ->orWhere('tipe_permohonan', $likeOp, "%{$token}%")
+                    ->orWhere('status_permohonan_merek', $likeOp, "%{$token}%");
 
-        $formatted = $results->map(function ($item) {
-            $tandaDaftarFile = $this->parseDocumentLink($item->link_tanda_daftar);
-            $sertifikatFile = $this->parseDocumentLink($item->link_sertifikat_merek);
-            $sertifikatFile['proxy_url'] = $sertifikatFile['has_file']
-                ? route('api.cek-fasilitasi.pdf-proxy', ['type' => 'hki', 'id' => $item->id])
-                : null;
+                if ($lower === 'proses') {
+                    $query->orWhere(fn($sub) => $sub->applyStatusFilter('proses'));
+                } elseif (in_array($lower, ['terdaftar', 'didaftar', 'terbit'], true)) {
+                    $query->orWhere(fn($sub) => $sub->applyStatusFilter('terdaftar'));
+                } elseif ($lower === 'ditolak') {
+                    $query->orWhere(fn($sub) => $sub->applyStatusFilter('ditolak'));
+                }
+            });
+        }
 
-            return [
-                'id' => $item->id,
-                'nomor_transaksi' => $item->nomor_transaksi ?: '-',
-                'nomor_permohonan' => $item->nomor_permohonan ?: '-',
-                'nomor_pendaftaran' => $item->nomor_pendaftaran ?: null,
-                'tanggal_penerimaan' => $item->tanggal_penerimaan ?: null,
-                'tanggal_berakhir' => $item->tanggal_berakhir ?: null,
-                'masa_berlaku_info' => $this->formatMasaBerlaku($item->tanggal_berakhir),
-                'merek' => $item->merek ?: '-',
-                'kelas' => $item->kelas ?: '-',
-                'tipe_permohonan' => $item->tipe_permohonan ?: '-',
-                'status_permohonan_merek' => $item->status_permohonan_merek ?: '-',
-                'link_tanda_daftar' => $tandaDaftarFile['original_url'],
-                'tanda_daftar_file' => $tandaDaftarFile,
-                'link_sertifikat_merek' => $sertifikatFile['original_url'],
-                'sertifikat_file' => $sertifikatFile,
-            ];
-        });
+        $results = $hkiQuery->orderNewestFirst()->limit(30)->get();
+        $formatted = $results->map(fn($item) => $this->formatPublicHkiItem($item));
 
         return response()->json([
             'success' => true,
